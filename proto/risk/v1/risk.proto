@@ -15,6 +15,7 @@ message ScoreRequest {
 }
 
 message ScoreResponse {
+  // De 1 a 1000; mais alto é mais risco. 0 é inválido: o cliente trata como falha.
   int32 score = 1;
   repeated string reasons = 2;
   // true quando a nota não saiu do modelo completo. Nota degradada nunca é zero por falha.

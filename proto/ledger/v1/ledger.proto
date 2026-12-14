@@ -10,7 +10,7 @@ service LedgerService {
 }
 
 message ExecuteRequest {
-  // Chave de idempotência: "<payment_id>:reserve|settle|release".
+  // Chave de idempotência: "<payment_id>:reserve|settle|release". Guardada para sempre, sem janela.
   // Responde OUTCOME_CONFLICT, sem efeito: mesmo command_id com outro corpo; command_id,
   // payment_id ou command vazios; command_id que não é "<payment_id>:" mais o nome do comando.
   string command_id = 1;

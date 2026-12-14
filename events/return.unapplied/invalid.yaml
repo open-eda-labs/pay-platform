@@ -3,5 +3,3 @@
   {return_id: ret-0002, payment_id: pay-0002, account_id: acc-0009, amount_cents: 500, reason: OTHER}
 - # sem motivo
   {return_id: ret-0002, payment_id: pay-0002, account_id: acc-0009, amount_cents: 500}
-- # excedente da devolução não é motivo deste evento (pergunta aberta)
-  {return_id: ret-0002, payment_id: pay-0002, account_id: acc-0009, amount_cents: 500, reason: EXCEEDS_PAID_AMOUNT}
