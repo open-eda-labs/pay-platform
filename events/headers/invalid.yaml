@@ -5,3 +5,5 @@
   {ce-id: "1", ce-source: pay-command-ms, ce-type: payment.created, ce-time: "2026-12-14T15:30:01Z", traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01}
 - # traceparent malformado
   {ce-id: "1", ce-source: pay-command-ms, ce-type: payment.updated, ce-time: "2026-12-14T15:30:01Z", traceparent: "abc"}
+- # ce-id em branco
+  {ce-id: " ", ce-source: pay-command-ms, ce-type: payment.updated, ce-time: "2026-12-14T15:30:01Z", traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01}

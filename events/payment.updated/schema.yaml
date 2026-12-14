@@ -24,8 +24,7 @@ $defs:
     pattern: "^E[0-9]{8}[0-9]{12}[A-Za-z0-9]{11}$"
   id:
     type: string
-    minLength: 1
-    maxLength: 64
+    pattern: "^[A-Za-z0-9._:-]{1,64}$"
   version:
     description: Cresce 1 a cada mudança do agregado. Quem lê descarta versão menor ou igual à que já tem.
     type: integer

@@ -1,8 +1,10 @@
 # Ambiente local: PostgreSQL e NATS. Os serviços entram na onda 2, construídos das pastas vizinhas.
 # Portas só em 127.0.0.1: a autenticação local é trust.
+# Limite do lab: com trust, qualquer contêiner desta rede entra como superusuário. O isolamento
+# por papel do db/roles.sql só vale de fato no cluster, onde há senha.
 services:
   postgres:
-    image: postgres:18.7
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       # Sem senha no Git. Só aceita conexão da própria máquina.
       POSTGRES_HOST_AUTH_METHOD: trust
@@ -10,23 +12,24 @@ services:
     volumes:
       - ./db/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
-      interval: 2s
+      # Por TCP: o socket já responde durante o initdb, antes de os papéis existirem.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s # o padrão, 30 s, atrasa o --wait
       retries: 30
 
   nats:
     # alpine: a imagem padrão não tem shell, e o healthcheck precisa de wget.
-    image: nats:2.11.17-alpine
+    image: nats:2.11.17-alpine@sha256:e4bf19f15fd3218814a4e3c9e0064e1334bd8aa20d5984b9f1a0afd084f8cc00
     command: ["-js", "-m", "8222"]
     ports: ["127.0.0.1:4222:4222"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
-      interval: 2s
+      interval: 2s # o padrão, 30 s, atrasa o --wait
       retries: 30
 
   # Cria o stream do contrato (events/stream.json) e sai.
   nats-init:
-    image: natsio/nats-box:0.18.1
+    image: natsio/nats-box:0.18.1@sha256:abb33f930d25425dce3472039a0ffac7427344f7c0b7ef9849b9fe45bb8895fe
     depends_on:
       nats: {condition: service_healthy}
     volumes:

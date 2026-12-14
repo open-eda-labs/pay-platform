@@ -17,5 +17,4 @@ $defs:
     maximum: 9223372036854775807
   id:
     type: string
-    minLength: 1
-    maxLength: 64
+    pattern: "^[A-Za-z0-9._:-]{1,64}$"

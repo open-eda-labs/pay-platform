@@ -19,6 +19,11 @@ if ! uv --version 2>/dev/null | grep -q "^uv ${UV_VERSION}"; then
 fi
 
 cd "$(dirname "$0")/.."
+# Na nuvem o dockerd começa parado (docs/ambiente-nuvem.md).
+if ! docker info >/dev/null 2>&1; then
+  nohup dockerd >/tmp/dockerd.log 2>&1 &
+  for _ in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+fi
 docker compose pull --quiet
 uv run --quiet scripts/check_events.py >/dev/null  # baixa e guarda no cache as dependências do script
 
