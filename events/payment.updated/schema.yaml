@@ -19,9 +19,12 @@ $defs:
     minimum: 1
     maximum: 9223372036854775807
   end_to_end_id:
-    description: E + ISPB (8) + data e hora UTC AAAAMMDDHHMM (12) + 11 caracteres. Catálogo do SFN, vol. VI.
+    description: >-
+      ExxxxxxxxyyyyMMddHHmmkkkkkkkkkkk. xxxxxxxx é o ISPB ou o início do CNPJ de quem gerou,
+      com letras maiúsculas; yyyyMMddHHmm em UTC; kkkkkkkkkkk único no minuto. Pattern igual ao
+      EndToEndIdType do pacs.008.spi.1.16.xsd, pacote spi.5.13.2 do Bacen.
     type: string
-    pattern: "^E[0-9]{8}[0-9]{12}[A-Za-z0-9]{11}$"
+    pattern: "^E[0-9A-Z]{8}[0-9]{4}[0-1][0-9][0-3][0-9][0-2][0-9][0-5][0-9][a-zA-Z0-9]{11}$"
   id:
     type: string
     pattern: "^[A-Za-z0-9._:-]{1,64}$"

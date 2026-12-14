@@ -9,3 +9,5 @@
   {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 1050, end_to_end_id: E1234}
 - # campo desconhecido
   {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 1050, end_to_end_id: E12345678202612141530abcDEF12345, payer_name: x}
+- # ISPB com letra minúscula: o XSD do Bacen só aceita [0-9A-Z]
+  {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 1050, end_to_end_id: E1234567a202612141530abcDEF12345}
