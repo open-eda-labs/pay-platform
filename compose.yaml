@@ -1,0 +1,34 @@
+# Ambiente local: PostgreSQL e NATS. Os serviços entram na onda 2, construídos das pastas vizinhas.
+# Portas só em 127.0.0.1: a autenticação local é trust.
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      # Sem senha no Git. Só aceita conexão da própria máquina.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  nats:
+    # alpine: a imagem padrão não tem shell, e o healthcheck precisa de wget.
+    image: nats:2.11.17-alpine
+    command: ["-js", "-m", "8222"]
+    ports: ["127.0.0.1:4222:4222"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 2s
+      retries: 30
+
+  # Cria o stream do contrato (events/stream.json) e sai.
+  nats-init:
+    image: natsio/nats-box:0.18.1
+    depends_on:
+      nats: {condition: service_healthy}
+    volumes:
+      - ./events:/events:ro
+    command: ["nats", "-s", "nats://nats:4222", "stream", "add", "--config", "/events/stream.json"]

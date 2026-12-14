@@ -1,0 +1,5 @@
+return_id: ret-0002
+payment_id: pay-0002
+account_id: acc-0009
+amount_cents: 500
+reason: ACCOUNT_CLOSED

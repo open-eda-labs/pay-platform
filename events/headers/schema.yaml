@@ -1,0 +1,27 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Cabeçalhos NATS de todo evento
+description: >-
+  Nomes do CloudEvents em modo binário. Repetição se detecta pelo par ce-source e ce-id.
+  ce-type é o assunto do evento no NATS.
+type: object
+required: [ce-id, ce-source, ce-type, ce-time, traceparent]
+properties:
+  ce-id: {$ref: "#/$defs/id"}
+  ce-source:
+    description: Nome do serviço que publicou, como pay-command-ms.
+    type: string
+    minLength: 1
+  ce-type:
+    enum: [payment.updated, ledger.changed, return.received, return.unapplied]
+  ce-time:
+    type: string
+    format: date-time
+  traceparent:
+    description: W3C Trace Context.
+    type: string
+    pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+$defs:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64

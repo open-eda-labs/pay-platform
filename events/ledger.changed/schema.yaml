@@ -1,0 +1,47 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: ledger.changed
+description: >-
+  Publicado pelo pay-ledger-ms, pelo outbox, a cada mudança de saldo. Leva o estado
+  inteiro da conta; entry só vem quando a mudança gerou lançamento (reserva não gera).
+type: object
+additionalProperties: false
+required: [account_id, version, posted_cents, available_cents]
+properties:
+  account_id: {$ref: "#/$defs/id"}
+  version: {$ref: "#/$defs/version"}
+  posted_cents: {$ref: "#/$defs/balance_cents"}
+  available_cents: {$ref: "#/$defs/balance_cents"}
+  entry:
+    type: object
+    additionalProperties: false
+    required: [entry_id, payment_id, amount_cents, kind, booked_at]
+    properties:
+      entry_id: {$ref: "#/$defs/id"}
+      payment_id: {$ref: "#/$defs/id"}
+      amount_cents: {$ref: "#/$defs/cents"}
+      kind:
+        description: DEBIT tira da conta (pagamento efetivado); CREDIT põe na conta (devolução).
+        enum: [DEBIT, CREDIT]
+      booked_at:
+        type: string
+        format: date-time
+$defs:
+  balance_cents:
+    description: Saldo em centavos, nunca negativo (regra 2 do sistema).
+    type: integer
+    minimum: 0
+    maximum: 9223372036854775807
+  cents:
+    description: Dinheiro é inteiro em centavos, maior que zero, dentro do int64.
+    type: integer
+    minimum: 1
+    maximum: 9223372036854775807
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+  version:
+    description: Cresce 1 a cada mudança do agregado. Quem lê descarta versão menor ou igual à que já tem.
+    type: integer
+    minimum: 1
+    maximum: 9223372036854775807
