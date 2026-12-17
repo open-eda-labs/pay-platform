@@ -38,6 +38,34 @@ PRs em rascunho: `pay-platform` e `.github`, branch `claude/loving-brown-z49c0z`
 
 O original da especificação (`open-eda-labs.github.io`, `docs/architecture/alvo/pagamentos.md`) ainda diz "24 h" e "ISPB (8)". A cópia em `docs/pagamentos.md` fica igual ao original até ele mudar.
 
+## Onda 1: em PR em rascunho, à espera do merge do Rafa (2026-12-17)
+
+| Repositório | Commit | Teste local | ub-mode |
+|---|---|---|---|
+| `pay-ledger-ms` (Rust) | cfbcff6 | `cargo test`: 3 e 20 verdes, três rodadas | CRAP máx. 9,0; mutantes 33 mortos, 0 vivos |
+| `pay-command-ms` (Go) | b18d8c3 | `go test -race`: verde | CRAP máx. 9,0 no código escrito à mão; gerado pelo sqlc e protobuf fica de fora |
+| `pay-spi-sim` (Go) | dc35924 | `go test -race`: verde | o mesmo critério |
+| `pay-risk-ms` (Python) | f54e447 | 21 verdes | CRAP máx. 6,0; mutantes 18 mortos, 0 vivos |
+| `pay-recon-job` (Python) | 9961ecb | 23 verdes | CRAP máx. 4,0; mutantes 4 mortos, 0 vivos |
+| `demo-parent`, `demo-lib`, `pay-query-ms` (Java) | b42c185, 7f7e7a7, df91c20 | `mvn verify`: 29 e 22 verdes | fora do ub-mode, por decisão do Rafa |
+
+Pendências:
+
+- `contract.yml` fica vermelho até o commit `df0f36b` entrar na `main` deste repositório (PR #1). Depois do merge, atualizar `contract/COMMIT` nos serviços.
+- `docker build` não roda nesta nuvem (certificado do proxy). Precisa de prova no ultrabook.
+- CI no GitHub Actions dos PRs da onda 1 ainda não rodou.
+- Grafo do Graphify não atualizado nesta etapa.
+
+Perguntas para o Rafa:
+
+1. Consumidor de devoluções do `pay-ledger-ms` sem `ack_wait` e `max_deliver` explícitos (padrão do servidor). O README do contrato pede os dois. Confirmar.
+2. Retentativa automática (NAK) no consumidor de devoluções, que move dinheiro. Confirmar a exceção.
+3. Conta desconhecida na devolução: sai como `ACCOUNT_CLOSED`. Confirmar, ou criar um motivo novo.
+4. `pay-query-ms`: conta de outro dá 404 e pagamento inexistente dá 202, então dá para descobrir se um id existe. Aceitar o risco ou registrar em ADR.
+5. `pay-command-ms`: nota de risco 900 ou mais é recusada; valor baixo é até R$ 1.000,00; reenvio ao SPI a cada 10 s; JSON no lugar de multipart.
+6. `pay-spi-sim`: silêncio aos 40 s sem AB03 (o cartão 02 nunca responde).
+7. `pay-query-ms`: o `sub` do JWT é o `account_id`.
+
 ## Próximo passo
 
-O Rafa revisa e faz o merge dos dois PRs. Depois, a onda 1 começa pelas tarefas 1 (`pay-ledger-ms`) e 2 (`pay-command-ms` e `pay-spi-sim`). A tarefa 3 espera o PR 4 do `pay-query-ms`.
+O Rafa revisa e faz o merge dos PRs da onda 0 e da onda 1. Depois, a onda 2 (tarefa 5, integração) começa.
