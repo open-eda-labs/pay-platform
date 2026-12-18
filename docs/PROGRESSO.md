@@ -66,6 +66,12 @@ Perguntas para o Rafa:
 6. `pay-spi-sim`: silêncio aos 40 s sem AB03 (o cartão 02 nunca responde).
 7. `pay-query-ms`: o `sub` do JWT é o `account_id`.
 
+## Onda 2: em andamento (2026-12-18)
+
+| Tarefa | Estado |
+|---|---|
+| 5. `deploy/`: Kustomize base, validado com `kubeconform` | feito: `deploy/check.sh` verde (operador 23 recursos, base 30, `-strict`), job `deploy` no CI. Sem prova em cluster; pendências em [deploy/README.md](../deploy/README.md) |
+
 ## Próximo passo
 
 O Rafa revisa e faz o merge dos PRs da onda 0 e da onda 1. Depois, a onda 2 (tarefa 5, integração) começa.
