@@ -200,10 +200,10 @@ message ScoreResponse { int32 score = 1; repeated string reasons = 2; bool degra
 
 ### Tarefa 5: integração
 
-- [ ] Fluxo completo no `compose.yaml`: pagar, consultar, devolver.
-- [ ] Queda de cada serviço no meio de 10 mil pagamentos. As seis regras do sistema fecham em zero diferença.
-- [ ] Comparar o stream com gRPC simples e registrar o número, seja qual for.
-- [ ] `deploy/`: Kustomize base, validado com `kubeconform`.
+- [x] Fluxo completo no `compose.yaml`: pagar, consultar, devolver.
+- [x] Queda de cada serviço no meio de 10 mil pagamentos. As seis regras do sistema fecham em zero diferença.
+- [x] Comparar o stream com gRPC simples e registrar o número, seja qual for.
+- [x] `deploy/`: Kustomize base, validado com `kubeconform`.
 
 ## Onda 3: bancada
 

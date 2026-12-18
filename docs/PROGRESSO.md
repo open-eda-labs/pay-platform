@@ -73,9 +73,29 @@ Perguntas para o Rafa:
 | 5. Fluxo completo no `compose.yaml`: pagar, consultar, devolver | feito: `e2e/test_flow.py` (pytest num script do uv), 7 verdes em cerca de 1 min, com 409, 400, extrato de outra conta 404 e o `pay-recon-job` sem diferença depois da janela de 60 s |
 | 5. Queda de cada serviço no meio de 10 mil pagamentos; seis regras em zero | feito: `e2e/test_chaos.py`, 6 verdes em cerca de 7 min; 10 mil pagamentos a 33/s (threads com urllib, sem k6), `docker compose kill`/`start` de ledger, command, spi-sim, risk, query, nats e postgres no meio da carga; estado final pelo final do valor, saldo de cada conta e `pay-recon-job` com as seis regras em `violations=0`. Prova de quebra (1 mil, adulteração por SQL depois da carga): pagamento 03 liquidado posto como `REJECTED` deixa vermelhos estado final, saldo e recon (regra 5); saldo +1 centavo deixa vermelhos saldo e recon (regras 3 e 6). O 02 posto como `REJECTED` volta a `UNKNOWN` no reenvio seguinte do `pay-command-ms` |
 | 5. `deploy/`: Kustomize base, validado com `kubeconform` | feito: `deploy/check.sh` verde (operador 23 recursos, base 30, `-strict`), job `deploy` no CI. Sem prova em cluster; pendências em [deploy/README.md](../deploy/README.md) |
+| 5. Comparar o stream com gRPC simples e registrar o número | feito: `bench/ledger-stream/run.sh`; resultado abaixo |
 
 - Nesta nuvem, as imagens saíram de cópias locais dos Dockerfiles com o CA do proxy (nunca commitadas); os Dockerfiles dos serviços constroem sem mudança. `docker compose up --build` puro ainda precisa de prova fora da nuvem (ultrabook ou Actions).
 - Pendente para o Rafa: não há rota para abrir conta nem pôr saldo. O teste cria a conta por SQL no esquema `ledger`, com a contrapartida na conta interna `internal:e2e-funding` (a transação soma zero). Confirmar, ou definir como uma conta nasce.
+
+### Stream contra gRPC simples no `pay-ledger-ms` (2026-12-18)
+
+Decisão minha, pendente para o Rafa: "gRPC simples" é uma operação por chamada (abre o stream, manda 1 comando, lê 1 resposta, fecha), com 32 chamadas em voo numa conexão; o "stream" é um stream só, com o próximo comando saindo quando volta uma resposta (janela de 32). Mesma carga (reservas de 1 centavo, conta sorteada entre 64 criadas por SQL), mesmo ledger e banco do compose, mesmo cliente (`bench/ledger-stream/load.py`, Python com `grpcio` 1.86.1). Latência medida por comando, do envio à resposta. Cada rodada sobe o ledger do zero, alterna a ordem dos modos e termina com `down --volumes`.
+
+| Rodada | Modo | Comandos | s | op/s | p50 ms | p95 ms | p99 ms | Erros gRPC | Fora de `APPLIED` |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | simples | 20000 | 13,32 | 1502 | 19,6 | 38,2 | 51,3 | 0 | 0 |
+| 1 | stream | 20000 | 13,08 | 1529 | 18,4 | 42,2 | 58,7 | 0 | 0 |
+| 2 | stream | 20000 | 7,25 | 2757 | 10,2 | 22,7 | 31,5 | 0 | 0 |
+| 2 | simples | 20000 | 7,84 | 2550 | 11,7 | 21,4 | 28,7 | 0 | 0 |
+| 3 | simples | 20000 | 7,56 | 2646 | 10,8 | 22,4 | 37,0 | 0 | 0 |
+| 3 | stream | 20000 | 6,39 | 3130 | 9,2 | 19,0 | 26,1 | 0 | 0 |
+
+- Número: o stream fez de 2% a 18% mais op/s que o gRPC simples na mesma rodada (mediana 8%), com p50 um pouco menor; p95 e p99 se cruzam. A diferença entre rodadas (1500 contra 2600 op/s no mesmo modo) é maior que a diferença entre os modos: com este ruído, não dá para afirmar ganho de desempenho do stream. O valor dele segue sendo limitar o que está em voo (pagamentos.md).
+- Recon depois de cada rodada (resto do compose de pé, espera de 65 s): as seis regras com `violations=0` nas três. 120 mil reservas gravadas, todas `APPLIED`.
+- Condições: nuvem compartilhada com um mutator e os testes do `pay-command-ms`; 4 vCPUs Intel Xeon 2,30 GHz, 15 GB, sem swap; carga média de 11 no início da rodada 1, que explica a rodada lenta. PostgreSQL 18 e ledger do `compose.yaml`, cliente no host falando com o IP do contêiner.
+- Por que não o ghz (v0.121.0, testado): o ghz manda as mensagens do stream sem esperar vaga. Com 20 mil, os quadros parados no buffer do h2 do ledger estouram o limite de quadros pequenos e o servidor derruba a conexão (`GOAWAY ENHANCE_YOUR_CALM "too_many_data_frames"`, h2 0.4.21). Com 2 mil passou, mas medindo outra coisa, e no stream ele só mede a chamada inteira, sem p50/p95/p99 por comando. Um cliente que respeita a janela do contrato nunca chega perto do limite.
+- Não testado: settle e release (só reserve), contas quentes (uma conta só), mais de uma conexão, cluster.
 
 ## Próximo passo
 
