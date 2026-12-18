@@ -1,0 +1,17 @@
+# Operador do CloudNativePG pelo chart oficial. Aplicar antes da base: o Cluster pay-db depende
+# dos CRDs e do webhook dele (README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+helmCharts:
+  - name: cloudnative-pg
+    repo: https://cloudnative-pg.github.io/charts
+    version: 0.30.0
+    releaseName: cnpg
+    namespace: cnpg-system
+    includeCRDs: true
+    valuesInline:
+      image:
+        # Versão pinada por digest; o chart só aceita a tag, e o digest vai junto dela.
+        tag: 1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+resources:
+  - namespace.yaml

@@ -1,0 +1,22 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pay-recon-job
+spec:
+  # A cada 5 minutos: as regras 5 e 6 só olham registros com mais de 60 s (decisão pendente, README.md).
+  schedule: "*/5 * * * *"
+  jobTemplate:
+    spec:
+      # Saída 1 é regra quebrada: repetir a mesma foto do banco não muda o resultado.
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: pay-recon-job
+              image: pay-recon-job:local
+              env:
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: pg-pay-recon, key: password}}
+                - name: DATABASE_URL
+                  value: postgres://pay_recon:$(PGPASSWORD)@pay-db-rw/app

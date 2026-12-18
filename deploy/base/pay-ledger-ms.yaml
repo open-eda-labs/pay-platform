@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pay-ledger-ms
+spec:
+  selector:
+    matchLabels: {app: pay-ledger-ms}
+  template:
+    metadata:
+      labels: {app: pay-ledger-ms}
+    spec:
+      containers:
+        - name: pay-ledger-ms
+          image: pay-ledger-ms:local
+          ports:
+            - containerPort: 50051
+          env:
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: pg-pay-ledger, key: password}}
+            - name: DATABASE_URL
+              value: postgres://pay_ledger:$(PGPASSWORD)@pay-db-rw/app
+            - name: NATS_PASSWORD
+              valueFrom: {secretKeyRef: {name: nats-users, key: pay_ledger}}
+            - name: NATS_URL
+              value: nats://pay_ledger:$(NATS_PASSWORD)@nats
+          # Health gRPC do serviço: NOT_SERVING até o banco responder e migrar.
+          readinessProbe:
+            grpc:
+              port: 50051
+              service: ledger.v1.LedgerService
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pay-ledger-ms
+spec:
+  selector: {app: pay-ledger-ms}
+  ports:
+    - port: 50051

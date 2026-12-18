@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pay-command-ms
+spec:
+  # Decisão do Rafa: duas réplicas, com a fila da saga por FOR UPDATE SKIP LOCKED (README.md, pendências).
+  replicas: 2
+  selector:
+    matchLabels: {app: pay-command-ms}
+  template:
+    metadata:
+      labels: {app: pay-command-ms}
+    spec:
+      containers:
+        - name: pay-command-ms
+          image: pay-command-ms:local
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: pg-pay-command, key: password}}
+            - name: DATABASE_URL
+              value: postgres://pay_command:$(PGPASSWORD)@pay-db-rw/app
+            - name: NATS_PASSWORD
+              valueFrom: {secretKeyRef: {name: nats-users, key: pay_command}}
+            - name: NATS_URL
+              value: nats://pay_command:$(NATS_PASSWORD)@nats
+            - name: RISK_ADDR
+              value: pay-risk-ms:50051
+            - name: LEDGER_ADDR
+              value: pay-ledger-ms:50051
+            - name: SPI_URL
+              value: http://pay-spi-sim:8080
+          # O serviço não tem rota de saúde; só abre a porta depois de conectar e migrar o banco.
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pay-command-ms
+spec:
+  selector: {app: pay-command-ms}
+  ports:
+    - port: 8080

@@ -1,0 +1,21 @@
+# Cria o stream do contrato (events/stream.json) e sai, como o nats-init do compose.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nats-stream
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure # NATS ainda subindo: tenta de novo
+      containers:
+        - name: nats-stream
+          image: natsio/nats-box:0.18.1@sha256:abb33f930d25425dce3472039a0ffac7427344f7c0b7ef9849b9fe45bb8895fe
+          command: ["nats", "-s", "nats://nats_admin:$(NATS_PASSWORD)@nats", "stream", "add", "--config", "/events/stream.json"]
+          env:
+            - name: NATS_PASSWORD
+              valueFrom: {secretKeyRef: {name: nats-users, key: nats_admin}}
+          volumeMounts:
+            - {name: events, mountPath: /events, readOnly: true}
+      volumes:
+        - name: events
+          configMap: {name: pay-stream}

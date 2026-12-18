@@ -1,0 +1,2 @@
+# Charts baixados pelo kustomize build --enable-helm.
+charts/

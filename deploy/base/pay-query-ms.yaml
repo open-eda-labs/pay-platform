@@ -1,0 +1,84 @@
+# Contenção do pay-query-ms (dependency-proposal.md do serviço): libs vulneráveis de propósito.
+# Só ClusterIP, egress só para o banco, o NATS e o DNS, sem root, raiz só leitura e limites.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pay-query-ms
+spec:
+  selector:
+    matchLabels: {app: pay-query-ms}
+  template:
+    metadata:
+      labels: {app: pay-query-ms}
+    spec:
+      containers:
+        - name: pay-query-ms
+          image: pay-query-ms:local
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://pay-db-rw/app
+            - name: SPRING_DATASOURCE_USERNAME
+              value: pay_query
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: pg-pay-query, key: password}}
+            - name: NATS_PASSWORD
+              valueFrom: {secretKeyRef: {name: nats-users, key: pay_query}}
+            - name: NATS_URL
+              value: nats://pay_query:$(NATS_PASSWORD)@nats
+          envFrom:
+            - secretRef: {name: pay-query-jwt}
+          # Sondas do Spring Boot Actuator, já ligadas no application.properties do serviço.
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8080}
+            failureThreshold: 30 # até 5 min: Spring e Flyway sobem devagar no notebook
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8080}
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8080}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          resources:
+            # Teto para o cenário de OOM simulado e para a JVM dimensionar o heap (decisão pendente, README.md).
+            limits: {cpu: "1", memory: 768Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pay-query-ms
+spec:
+  selector: {app: pay-query-ms}
+  ports:
+    - port: 8080
+---
+# Bloqueia callbacks JNDI/LDAP e downloads: nada sai do namespace além do DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pay-query-ms-egress
+spec:
+  podSelector:
+    matchLabels: {app: pay-query-ms}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {cnpg.io/cluster: pay-db}
+      ports: [{port: 5432}]
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: nats}
+      ports: [{port: 4222}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]

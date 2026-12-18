@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pay-spi-sim
+spec:
+  selector:
+    matchLabels: {app: pay-spi-sim}
+  template:
+    metadata:
+      labels: {app: pay-spi-sim}
+    spec:
+      containers:
+        - name: pay-spi-sim
+          image: pay-spi-sim:local
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: pg-pay-spi-sim, key: password}}
+            - name: DATABASE_URL
+              value: postgres://pay_spi_sim:$(PGPASSWORD)@pay-db-rw/app
+          # O serviço não tem rota de saúde; só abre a porta depois de migrar o banco.
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pay-spi-sim
+spec:
+  selector: {app: pay-spi-sim}
+  ports:
+    - port: 8080
