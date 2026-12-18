@@ -70,7 +70,11 @@ Perguntas para o Rafa:
 
 | Tarefa | Estado |
 |---|---|
+| 5. Fluxo completo no `compose.yaml`: pagar, consultar, devolver | feito: `e2e/test_flow.py` (pytest num script do uv), 7 verdes em cerca de 1 min, com 409, 400, extrato de outra conta 404 e o `pay-recon-job` sem diferença depois da janela de 60 s |
 | 5. `deploy/`: Kustomize base, validado com `kubeconform` | feito: `deploy/check.sh` verde (operador 23 recursos, base 30, `-strict`), job `deploy` no CI. Sem prova em cluster; pendências em [deploy/README.md](../deploy/README.md) |
+
+- Nesta nuvem, as imagens saíram de cópias locais dos Dockerfiles com o CA do proxy (nunca commitadas); os Dockerfiles dos serviços constroem sem mudança. `docker compose up --build` puro ainda precisa de prova fora da nuvem (ultrabook ou Actions).
+- Pendente para o Rafa: não há rota para abrir conta nem pôr saldo. O teste cria a conta por SQL no esquema `ledger`, com a contrapartida na conta interna `internal:e2e-funding` (a transação soma zero). Confirmar, ou definir como uma conta nasce.
 
 ## Próximo passo
 

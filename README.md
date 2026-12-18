@@ -7,7 +7,21 @@ Contrato, ambiente local, teste de ponta a ponta, deploy e bancada do workload d
 | `proto/` | `ledger/v1` (stream bidirecional) e `risk/v1`, com buf |
 | `events/` | JSON Schema, exemplos e stream do NATS dos quatro eventos |
 | `db/` | Papéis e esquemas do PostgreSQL; as tabelas são de cada serviço |
-| `compose.yaml` | PostgreSQL 18 e NATS para uso local |
+| `compose.yaml` | PostgreSQL 18, NATS e os serviços, construídos dos clones vizinhos |
+| `e2e/` | Teste de ponta a ponta no compose: pagar, consultar, devolver e conferir |
 | `docs/` | Especificação, plano, regras de serviço, ambiente da nuvem e progresso |
+
+## Fluxo completo no compose
+
+Precisa dos repositórios dos serviços clonados ao lado deste (`../pay-ledger-ms`, `../pay-command-ms`, `../pay-spi-sim`, `../pay-risk-ms`, `../pay-recon-job`, `../pay-query-ms`, `../demo-parent` e `../demo-lib`).
+
+```bash
+export DEMO_JWT_SECRET=$(openssl rand -hex 32)   # segredo do JWT do pay-query-ms, só no shell
+docker compose up --detach --wait --build
+uv run e2e/test_flow.py                          # cerca de 1 min: espera a janela de 60 s do recon
+docker compose down --volumes
+```
+
+O teste abre uma conta com saldo por SQL (não há rota para isso), paga R$ 15,05 (o `pay-spi-sim` liquida e devolve o valor inteiro), confere a leitura, o ledger e o comando, os casos de 409 e 400, e roda `docker compose run --rm pay-recon-job` depois da janela de 60 s: as seis regras precisam dar zero.
 
 Plano: [docs/plano-nuvem.md](docs/plano-nuvem.md). Progresso: [docs/PROGRESSO.md](docs/PROGRESSO.md). Regras para agentes: [CLAUDE.md](CLAUDE.md).
