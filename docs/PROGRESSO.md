@@ -71,6 +71,7 @@ Perguntas para o Rafa:
 | Tarefa | Estado |
 |---|---|
 | 5. Fluxo completo no `compose.yaml`: pagar, consultar, devolver | feito: `e2e/test_flow.py` (pytest num script do uv), 7 verdes em cerca de 1 min, com 409, 400, extrato de outra conta 404 e o `pay-recon-job` sem diferença depois da janela de 60 s |
+| 5. Queda de cada serviço no meio de 10 mil pagamentos; seis regras em zero | feito: `e2e/test_chaos.py`, 6 verdes em cerca de 7 min; 10 mil pagamentos a 33/s (threads com urllib, sem k6), `docker compose kill`/`start` de ledger, command, spi-sim, risk, query, nats e postgres no meio da carga; estado final pelo final do valor, saldo de cada conta e `pay-recon-job` com as seis regras em `violations=0`. Prova de quebra (1 mil, adulteração por SQL depois da carga): pagamento 03 liquidado posto como `REJECTED` deixa vermelhos estado final, saldo e recon (regra 5); saldo +1 centavo deixa vermelhos saldo e recon (regras 3 e 6). O 02 posto como `REJECTED` volta a `UNKNOWN` no reenvio seguinte do `pay-command-ms` |
 | 5. `deploy/`: Kustomize base, validado com `kubeconform` | feito: `deploy/check.sh` verde (operador 23 recursos, base 30, `-strict`), job `deploy` no CI. Sem prova em cluster; pendências em [deploy/README.md](../deploy/README.md) |
 
 - Nesta nuvem, as imagens saíram de cópias locais dos Dockerfiles com o CA do proxy (nunca commitadas); os Dockerfiles dos serviços constroem sem mudança. `docker compose up --build` puro ainda precisa de prova fora da nuvem (ultrabook ou Actions).

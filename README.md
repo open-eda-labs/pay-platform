@@ -19,9 +19,12 @@ Precisa dos repositórios dos serviços clonados ao lado deste (`../pay-ledger-m
 export DEMO_JWT_SECRET=$(openssl rand -hex 32)   # segredo do JWT do pay-query-ms, só no shell
 docker compose up --detach --wait --build
 uv run e2e/test_flow.py                          # cerca de 1 min: espera a janela de 60 s do recon
+uv run e2e/test_chaos.py                         # 10 mil pagamentos com queda de cada serviço; CHAOS_N=1000 para calibrar
 docker compose down --volumes
 ```
 
 O teste abre uma conta com saldo por SQL (não há rota para isso), paga R$ 15,05 (o `pay-spi-sim` liquida e devolve o valor inteiro), confere a leitura, o ledger e o comando, os casos de 409 e 400, e roda `docker compose run --rm pay-recon-job` depois da janela de 60 s: as seis regras precisam dar zero.
+
+O `test_chaos.py` espalha 10 mil pagamentos por 300 s (33/s; finais de valor 00 a 05 do `pay-spi-sim`, com devolução) e, no meio, derruba com `docker compose kill` e religa com `docker compose start`, um por vez: ledger, command, spi-sim, risk, query, nats e postgres. No fim confere o estado final de cada pagamento pelo final do valor (o 02, sem resposta do SPI, fica pendente e nunca vira recusa), o saldo de cada conta e o recon com as seis regras em zero. Leva cerca de 7 min. Roda num compose recém-criado: ele derruba os contêineres.
 
 Plano: [docs/plano-nuvem.md](docs/plano-nuvem.md). Progresso: [docs/PROGRESSO.md](docs/PROGRESSO.md). Regras para agentes: [CLAUDE.md](CLAUDE.md).

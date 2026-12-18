@@ -36,5 +36,6 @@ scripts/check_db.sh                    # isolamento dos papéis do banco
 # fluxo completo (clones dos serviços lado a lado; segredo só no shell):
 export DEMO_JWT_SECRET=$(openssl rand -hex 32) && docker compose up --detach --wait --build
 uv run e2e/test_flow.py                # pagar, consultar, devolver, 409, 400 e recon sem diferença
+uv run e2e/test_chaos.py               # 10 mil pagamentos, queda de cada serviço, recon sem diferença (CHAOS_N=1000 calibra)
 docker compose down --volumes
 ```
