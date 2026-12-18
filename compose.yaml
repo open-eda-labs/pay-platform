@@ -1,4 +1,4 @@
-# Ambiente local: PostgreSQL e NATS. Os serviços entram na onda 2, construídos das pastas vizinhas.
+# Ambiente local: PostgreSQL, NATS e os serviços, construídos das pastas vizinhas (clones lado a lado).
 # Portas só em 127.0.0.1: a autenticação local é trust.
 # Limite do lab: com trust, qualquer contêiner desta rede entra como superusuário. O isolamento
 # por papel do db/roles.sql só vale de fato no cluster, onde há senha.
@@ -35,3 +35,79 @@ services:
     volumes:
       - ./events:/events:ro
     command: ["nats", "-s", "nats://nats:4222", "stream", "add", "--config", "/events/stream.json"]
+
+  # Serviços. Healthcheck só onde a imagem tem com o que sondar: as distroless (ledger, command,
+  # spi-sim) não têm shell nem cliente, e o teste de ponta a ponta espera pelas portas.
+  pay-ledger-ms:
+    build: ../pay-ledger-ms
+    environment:
+      DATABASE_URL: postgres://pay_ledger@postgres:5432/postgres
+      NATS_URL: nats://nats:4222
+    depends_on:
+      postgres: {condition: service_healthy}
+      nats-init: {condition: service_completed_successfully}
+
+  pay-risk-ms:
+    build: ../pay-risk-ms
+    environment:
+      DATABASE_URL: postgres://pay_risk@postgres:5432/postgres
+      OTEL_SDK_DISABLED: "true" # sem coletor no compose; o OTLP entra com o deploy
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      # A porta só abre depois da migração; o serviço não tem health gRPC.
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 50051), 1)"]
+      interval: 2s # o padrão, 30 s, atrasa o --wait
+      retries: 30
+
+  pay-spi-sim:
+    build: ../pay-spi-sim
+    environment:
+      DATABASE_URL: postgres://pay_spi_sim@postgres:5432/postgres
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  pay-command-ms:
+    build: ../pay-command-ms
+    environment:
+      DATABASE_URL: postgres://pay_command@postgres:5432/postgres
+      NATS_URL: nats://nats:4222
+      RISK_ADDR: pay-risk-ms:50051
+      LEDGER_ADDR: pay-ledger-ms:50051
+      SPI_URL: http://pay-spi-sim:8080
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      nats-init: {condition: service_completed_successfully}
+      pay-risk-ms: {condition: service_healthy}
+      # Ledger e SPI fora do ar não recusam nada: o pay-command-ms repete até ter resposta.
+      pay-ledger-ms: {condition: service_started}
+      pay-spi-sim: {condition: service_started}
+
+  pay-query-ms:
+    # Contexto: a pasta dos clones, porque demo-parent e demo-lib entram no build (README do serviço).
+    build: {context: .., dockerfile: pay-query-ms/Dockerfile}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/postgres
+      SPRING_DATASOURCE_USERNAME: pay_query
+      NATS_URL: nats://nats:4222
+      # Vem do shell, nunca do Git: o README mostra como gerar um. Sem ele o serviço não sobe.
+      DEMO_JWT_SECRET:
+    ports: ["127.0.0.1:8081:8080"]
+    healthcheck:
+      # Sonda do Spring Boot (management.endpoint.health.probes.enabled no serviço).
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 2s # o padrão, 30 s, atrasa o --wait
+      retries: 60 # a JVM leva dezenas de segundos para subir
+    depends_on:
+      postgres: {condition: service_healthy}
+      nats-init: {condition: service_completed_successfully}
+
+  # Conferência das seis regras; roda sob demanda: docker compose run --rm pay-recon-job.
+  pay-recon-job:
+    build: ../pay-recon-job
+    profiles: [job]
+    environment:
+      DATABASE_URL: postgres://pay_recon@postgres:5432/postgres
+      OTEL_SDK_DISABLED: "true" # sem coletor no compose; o OTLP entra com o deploy
+    depends_on:
+      postgres: {condition: service_healthy}

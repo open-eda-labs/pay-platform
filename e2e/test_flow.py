@@ -66,15 +66,26 @@ def listening(port):
 
 
 def pay(key, body):
-    return http("POST", f"{COMMAND}/v1/payments", body, {"Idempotency-Key": key, "Content-Type": "application/json"})
+    return http(
+        "POST",
+        f"{COMMAND}/v1/payments",
+        body,
+        {"Idempotency-Key": key, "Content-Type": "application/json"},
+    )
 
 
 def payments_of(account):
-    return sql("SELECT count(*) FROM command.payments WHERE account_id = %s", account)[0][0]
+    return sql("SELECT count(*) FROM command.payments WHERE account_id = %s", account)[
+        0
+    ][0]
 
 
 def bearer(account):
-    token = jwt.encode({"sub": account, "exp": int(time.time()) + 600}, os.environ["DEMO_JWT_SECRET"], "HS256")
+    token = jwt.encode(
+        {"sub": account, "exp": int(time.time()) + 600},
+        os.environ["DEMO_JWT_SECRET"],
+        "HS256",
+    )
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -87,12 +98,18 @@ def get_json(url, account):
 def account():
     """Conta nova com saldo. Não há rota para abrir conta: entra por SQL, com a contrapartida numa
     conta interna, para a transação somar zero (regras 1 e 3)."""
-    assert until(lambda: listening(8080) and listening(8081)), "pay-command-ms ou pay-query-ms não abriu a porta"
-    assert until(lambda: sql("SELECT to_regclass('ledger.account')")[0][0]), "pay-ledger-ms não migrou"
+    assert until(lambda: listening(8080) and listening(8081)), (
+        "pay-command-ms ou pay-query-ms não abriu a porta"
+    )
+    assert until(lambda: sql("SELECT to_regclass('ledger.account')")[0][0]), (
+        "pay-ledger-ms não migrou"
+    )
     acc = f"acc-e2e-{uuid.uuid4().hex[:12]}"
     tx = f"seed:{acc}"
     with psycopg.connect(DB) as conn:
-        conn.execute("INSERT INTO ledger.account (id, posted_cents) VALUES (%s, %s)", (acc, SEED))
+        conn.execute(
+            "INSERT INTO ledger.account (id, posted_cents) VALUES (%s, %s)", (acc, SEED)
+        )
         conn.execute(
             "INSERT INTO ledger.entry (transaction_id, account_id, amount_cents) VALUES (%s, %s, %s), (%s, %s, %s)",
             (tx, acc, SEED, tx, "internal:e2e-funding", -SEED),
@@ -114,16 +131,30 @@ def paid(account):
 def returned(account, paid):
     """Espera a leitura mostrar o pagamento liquidado e a devolução creditada."""
     payment_id = paid[3]
-    payment = until(lambda: (r := get_json(f"{QUERY}/v1/payments/{payment_id}", account))[1] and r[1]["status"] == "SETTLED" and r[1])
-    assert payment, f"pagamento não chegou a SETTLED na leitura: {get_json(f'{QUERY}/v1/payments/{payment_id}', account)}"
+    payment = until(
+        lambda: (
+            (r := get_json(f"{QUERY}/v1/payments/{payment_id}", account))[1]
+            and r[1]["status"] == "SETTLED"
+            and r[1]
+        )
+    )
+    assert payment, (
+        f"pagamento não chegou a SETTLED na leitura: {get_json(f'{QUERY}/v1/payments/{payment_id}', account)}"
+    )
 
     def credited():
-        status, stmt = get_json(f"{QUERY}/v1/accounts/{account}/statement", account)
-        kinds = stmt and sorted((e["kind"], e["amount_cents"]) for e in stmt["entries"] if e["payment_id"] == payment_id)
+        _, stmt = get_json(f"{QUERY}/v1/accounts/{account}/statement", account)
+        kinds = stmt and sorted(
+            (e["kind"], e["amount_cents"])
+            for e in stmt["entries"]
+            if e["payment_id"] == payment_id
+        )
         return kinds == [("CREDIT", PAID), ("DEBIT", PAID)] and stmt
 
     stmt = until(credited)
-    assert stmt, f"extrato sem o débito e a devolução: {get_json(f'{QUERY}/v1/accounts/{account}/statement', account)}"
+    assert stmt, (
+        f"extrato sem o débito e a devolução: {get_json(f'{QUERY}/v1/accounts/{account}/statement', account)}"
+    )
     return payment, stmt
 
 
@@ -131,11 +162,23 @@ def test_payment_is_settled_and_returned(account, paid, returned):
     payment, stmt = returned
     assert (payment["account_id"], payment["amount_cents"]) == (account, PAID)
     # Devolução do valor inteiro: a conta volta ao saldo inicial, sem reserva aberta.
-    assert (stmt["balance"]["posted_cents"], stmt["balance"]["available_cents"]) == (SEED, SEED)
-    assert sql("SELECT status FROM command.payments WHERE id::text = %s", paid[3]) == [("SETTLED",)]
-    assert sql("SELECT posted_cents, reserved_cents FROM ledger.account WHERE id = %s", account) == [(SEED, 0)]
-    assert sql("SELECT state FROM ledger.reservation WHERE payment_id = %s", paid[3]) == [("SETTLED",)]
-    assert sql("SELECT credited_cents FROM ledger.return_received WHERE payment_id = %s", paid[3]) == [(PAID,)]
+    assert (stmt["balance"]["posted_cents"], stmt["balance"]["available_cents"]) == (
+        SEED,
+        SEED,
+    )
+    assert sql("SELECT status FROM command.payments WHERE id::text = %s", paid[3]) == [
+        ("SETTLED",)
+    ]
+    assert sql(
+        "SELECT posted_cents, reserved_cents FROM ledger.account WHERE id = %s", account
+    ) == [(SEED, 0)]
+    assert sql(
+        "SELECT state FROM ledger.reservation WHERE payment_id = %s", paid[3]
+    ) == [("SETTLED",)]
+    assert sql(
+        "SELECT credited_cents FROM ledger.return_received WHERE payment_id = %s",
+        paid[3],
+    ) == [(PAID,)]
 
 
 def test_same_key_same_body_returns_same_payment(account, paid):
@@ -154,7 +197,9 @@ def test_same_key_other_body_is_409_without_new_payment(account, paid):
 
 @pytest.mark.parametrize("amount", [0, -1])
 def test_non_positive_amount_is_400_without_effect(account, amount):
-    status, _, _ = pay(f"key-{uuid.uuid4().hex}", {"account_id": account, "amount_cents": amount})
+    status, _, _ = pay(
+        f"key-{uuid.uuid4().hex}", {"account_id": account, "amount_cents": amount}
+    )
     assert status == 400
     assert payments_of(account) <= 1
 
@@ -170,9 +215,16 @@ def test_recon_finds_no_difference(account, paid, returned):
     old = """SELECT now() - interval '61 s' > greatest(
         (SELECT max(booked_at) FROM ledger.entry WHERE account_id = %s),
         (SELECT max(updated_at) FROM command.payments WHERE account_id = %s))"""
-    assert until(lambda: sql(old, account, account)[0][0], timeout=WAIT), "o fluxo não envelheceu 60 s"
+    assert until(lambda: sql(old, account, account)[0][0], timeout=WAIT), (
+        "o fluxo não envelheceu 60 s"
+    )
     run = subprocess.run(
-        ["docker", "compose", "run", "--rm", "pay-recon-job"], cwd=ROOT, capture_output=True, text=True, timeout=120
+        ["docker", "compose", "run", "--rm", "pay-recon-job"],
+        check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     log = run.stdout + run.stderr
     assert run.returncode == 0, log
@@ -180,4 +232,5 @@ def test_recon_finds_no_difference(account, paid, returned):
 
 
 if __name__ == "__main__":
-    sys.exit(pytest.main([__file__, "-v", *sys.argv[1:]]))
+    sys.dont_write_bytecode = True  # nada de __pycache__ nem cache do pytest no clone
+    sys.exit(pytest.main([__file__, "-v", "-p", "no:cacheprovider", *sys.argv[1:]]))
