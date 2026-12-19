@@ -45,7 +45,7 @@ Um script só, `uv run bench/check_case.py <pasta>`, com `git worktree` e `git a
 4. **Sem pista:** nenhuma palavra de `forbidden` aparece nas linhas acrescentadas por `defect.patch`, nem em nomes ou comentários.
 5. **Um serviço por vez, sem rede:** o oculto roda no próprio serviço, com Testcontainers para o banco, sem os outros serviços.
 
-O CI do `pay-platform` roda os quatro passos em todo caso, com o serviço clonado no commit `base`.
+Por enquanto a validação roda à mão (`uv run bench/check_case.py bench/cases/*`, de 30 a 60 min no total). Um job de CI fica para depois do merge das ondas 1 e 2, quando os commits `base` estiverem na `main` dos serviços. Ele precisa das toolchains de Go, Rust e Java.
 
 ## Quem escreve o quê
 

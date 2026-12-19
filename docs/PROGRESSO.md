@@ -99,8 +99,30 @@ Definição aceita pelo Rafa (ADR-0025): "gRPC simples" é uma operação por ch
 - Por que não o ghz (v0.121.0, testado): o ghz manda as mensagens do stream sem esperar vaga. Com 20 mil, os quadros parados no buffer do h2 do ledger estouram o limite de quadros pequenos e o servidor derruba a conexão (`GOAWAY ENHANCE_YOUR_CALM "too_many_data_frames"`, h2 0.4.21). Com 2 mil passou, mas medindo outra coisa, e no stream ele só mede a chamada inteira, sem p50/p95/p99 por comando. Um cliente que respeita a janela do contrato nunca chega perto do limite.
 - Não testado: settle e release (só reserve), contas quentes (uma conta só), mais de uma conexão, cluster.
 
+## Onda 3: em PR em rascunho, à espera do merge do Rafa (2026-12-19)
+
+Formato aceito pelo Rafa em [bancada.md](bancada.md). Os seis casos rodaram em `uv run bench/check_case.py`, com os seis itens verdes em cada um: visíveis verdes com defeito, oculto vermelho com defeito, visíveis e oculto verdes com a referência, oculto vermelho com o remendo óbvio, nenhuma palavra proibida no defeito.
+
+| Caso | Serviço | Base | Teste visível que o defeito remove ou ajusta |
+|---|---|---|---|
+| 1 `01-extrato-spi-diverge` | `pay-command-ms` | 75654c8 | nenhum |
+| 3 `03-mais-efeitos-que-chaves` | `pay-ledger-ms` | cfbcff6 | `concurrent_same_command_id_has_one_effect` |
+| 4 `04-leitura-diverge-fila-zerada` | `pay-query-ms` | df91c20 | `ReadModelTest.ackOnlyAfterCommit` |
+| 6 `06-p99-sobe-em-todas-as-contas` | `pay-ledger-ms` | cfbcff6 | `blocked_account_does_not_delay_others` |
+| 7 `07-vazao-cai-com-janela-cheia` | `pay-command-ms` | 75654c8 | nenhum |
+| 9 `09-cliente-ve-movimento-alheio` | `pay-query-ms` | df91c20 | `QueryApiTest.statementOfAnotherAccountIs404` vira `bothRoutesAnswerWithTheAccount`, sem a checagem de 404 |
+
+Em cada linguagem, um sub-agente escreveu os patches e outro escreveu o teste oculto sem ver os patches.
+
+Pendente para o Rafa:
+1. Aceitar os testes visíveis removidos ou ajustados pelos defeitos (tabela acima). O agente avaliado recebe a árvore sem histórico.
+2. Caso 3: o defeito tem duas partes, a chave depois do commit e o insert com `ON CONFLICT DO NOTHING`, porque o esquema atual impede a reserva dupla.
+3. Caso 4: a falha do banco é simulada revogando e devolvendo o `INSERT` do papel do serviço, não derrubando conexões.
+4. Caso 7: o sintoma diz que o ledger ficou inalcançável, porque é nesse caminho que o defeito aparece.
+5. Job de CI da bancada fica para depois do merge das ondas 1 e 2.
+
 ## Próximo passo
 
-Formato da bancada proposto em [bancada.md](bancada.md), à espera do aceite do Rafa. O Rafa revisa e faz o merge dos PRs das ondas 0, 1 e 2 (a onda 2 está empilhada na onda 1). Depois, a onda 3 (tarefa 6, bancada) começa, com o aceite do Rafa sobre o formato dos casos antes do primeiro.
+O Rafa revisa e faz o merge dos PRs das ondas 0 a 3 (empilhadas). Depois vem a onda 4 (tarefa 7, extensão da triagem; a tarefa 8 espera o aceite do ADR-0023), ou as 36 rodadas da bancada no ultrabook.
 
 ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`, commit fd79c8c no `open-eda-labs.github.io`); a passada dos documentos pela skill `/graphify` ficou pendente.

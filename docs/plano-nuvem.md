@@ -211,10 +211,10 @@ message ScoreResponse { int32 score = 1; repeated string reasons = 2; bool degra
 
 Formato definido no `pay-platform`, com aceite do Rafa antes do primeiro caso. Para cada caso:
 
-- [ ] Um sub-agente escreve o defeito e a correção de referência.
-- [ ] **Outro** escreve o teste oculto, lendo só o sintoma e a especificação.
-- [ ] Validar: com defeito, testes visíveis verdes e oculto vermelho. Com a referência, tudo verde. Com um remendo óbvio, oculto vermelho.
-- [ ] Nenhum comentário ou nome no código entrega a causa.
+- [x] Um sub-agente escreve o defeito e a correção de referência.
+- [x] **Outro** escreve o teste oculto, lendo só o sintoma e a especificação.
+- [x] Validar: com defeito, testes visíveis verdes e oculto vermelho. Com a referência, tudo verde. Com um remendo óbvio, oculto vermelho.
+- [x] Nenhum comentário ou nome no código entrega a causa.
 
 ## Onda 4: agentes
 
