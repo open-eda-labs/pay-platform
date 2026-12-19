@@ -222,6 +222,10 @@ Formato definido no `pay-platform`, com aceite do Rafa antes do primeiro caso. P
 
 Passos 1 a 3 de [agentes.md](agentes.md), nos repositórios `triage-eval` e `agent-workflows`. Os adaptadores do fixer esperam a decisão sobre a D-29.
 
+- [x] Causas e ações do runbook ao modelo.
+- [x] Coletor real: Prometheus, Loki e Jaeger no lugar dos arquivos fixos.
+- [x] Pacotes `postgresql`, `nats` e `money`.
+
 ### Tarefa 8: CI fixer
 
 Passos 1 a 3 de [ci-fixer.md](ci-fixer.md): contrato, rota do GitHub, reprodução com Go e correção em `DRY_RUN`. Só começa depois do aceite do ADR-0023. Webhook real e Funnel ficam para o ultrabook.

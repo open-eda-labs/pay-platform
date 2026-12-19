@@ -1,6 +1,6 @@
 # Progresso
 
-## Onda 0: em PR, à espera do merge do Rafa (2026-12-14)
+## Onda 0: na `main` (PR #1, 2026-12-19)
 
 | Tarefa | Estado |
 |---|---|
@@ -38,7 +38,7 @@ PRs em rascunho: `pay-platform` e `.github`, branch `claude/loving-brown-z49c0z`
 
 O original da especificação (`open-eda-labs.github.io`, `docs/architecture/alvo/pagamentos.md`) ainda diz "24 h" e "ISPB (8)". A cópia em `docs/pagamentos.md` fica igual ao original até ele mudar.
 
-## Onda 1: em PR em rascunho, à espera do merge do Rafa (2026-12-17)
+## Onda 1: na `main` (2026-12-19)
 
 | Repositório | Commit | Teste local | ub-mode |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Perguntas para o Rafa:
 6. `pay-spi-sim`: silêncio aos 40 s sem AB03 (o cartão 02 nunca responde).
 7. `pay-query-ms`: o `sub` do JWT é o `account_id`.
 
-## Onda 2: em PR em rascunho, à espera do merge do Rafa (2026-12-19)
+## Onda 2: na `main` (2026-12-19)
 
 | Tarefa | Estado |
 |---|---|
@@ -101,6 +101,8 @@ Definição aceita pelo Rafa (ADR-0025): "gRPC simples" é uma operação por ch
 
 ## Onda 3: em PR em rascunho, à espera do merge do Rafa (2026-12-19)
 
+O PR #1 entrou em 6304c4c, antes dos commits da bancada. Eles seguem num PR novo, da mesma branch.
+
 Formato aceito pelo Rafa em [bancada.md](bancada.md). Os seis casos rodaram em `uv run bench/check_case.py`, com os seis itens verdes em cada um: visíveis verdes com defeito, oculto vermelho com defeito, visíveis e oculto verdes com a referência, oculto vermelho com o remendo óbvio, nenhuma palavra proibida no defeito.
 
 | Caso | Serviço | Base | Teste visível que o defeito remove ou ajusta |
@@ -122,8 +124,24 @@ Pendente para o Rafa:
 3. Caso 7: o sintoma diz que o ledger ficou inalcançável, porque é nesse caminho que o defeito aparece.
 4. Job de CI da bancada fica para depois do merge das ondas 1 e 2.
 
+## Onda 4: tarefa 7 em PR em rascunho, à espera do merge do Rafa (2026-12-19)
+
+Passos 1 a 3 de `agentes.md`, só a parte da triagem. O ADR-0021 segue como proposta, e a D-29 não muda.
+
+| Passo | Estado |
+|---|---|
+| 1. Causas e ações do runbook ao modelo | feito no `triage-eval`: cada regra do `queries.yaml` traz `causes`; `triage()` manda as causas da regra e dos pacotes da evidência no `system` (`versions.prompt: triage.v2`). O `run` do replay fica sem runbook por padrão (`--runbook` liga), porque o gabarito do v1 saiu dos runbooks |
+| 2. Coletor real: Prometheus, Loki e Jaeger | feito no `agent-workflows`: consulta com `expr` vai à API HTTP do backend de `PROMETHEUS_URL`, `LOKI_URL` ou `JAEGER_URL` (prazo de 10 s, sem retentativa); sem URL, as fixtures de antes. Conferido nesta nuvem com Prometheus 3.8.1, Loki 3.6.3 e Jaeger 2.13.0 recebendo OTLP: atributos descobertos pelo rótulo `job`, nenhuma expr recusada, p99 e spans lidos de volta |
+| 3. Pacotes `postgresql`, `nats` e `money` | feito: `match` pelo sintoma da regra ou por atributo OTel, no máximo 12 consultas. Regra `pay-recon-violation` (sintoma `money`) sai sempre `escalate`, imposto por código depois da validação |
+
+- ub-mode, um arquivo por vez: `triage-eval` 350 testes, mutantes 0 vivos (queries, context, run, cli), CRAP máx. 9,3 (`_records`, antigo); `agent-workflows` 79 testes da triagem, collect 17/0 e triage 4/0, CRAP máx. 5,0. Dryer limpo nos dois.
+- O pin do `triage-eval` no `agent-workflows` sobe para efddad0. Pelo ADR-0013, esse merge espera um G-P1. O G-P1 com o replay v1 mede o caminho sem runbook; o caminho com runbook precisa do replay v2.
+- Métricas supostas, a conferir no `/metrics` do cluster: receptor `postgresql` do Collector contrib (`postgresql_database_locks` vem desligado por padrão), `prometheus-nats-exporter` com `-jsz`, `recon_violations` do `pay-recon-job`. Idade do outbox e da reserva ainda não têm métrica.
+- O lab ainda não tem Prometheus, Loki nem Jaeger: o template `alert-triage` segue sem as URLs, só com fixtures.
+- Commits com o autor Rafael Pereira pelo e-mail noreply do GitHub: a conta recusa push com o e-mail pessoal (privacidade de e-mail ligada).
+
 ## Próximo passo
 
-O Rafa revisa e faz o merge dos PRs das ondas 0 a 3 (empilhadas). Depois vem a onda 4 (tarefa 7, extensão da triagem; a tarefa 8 espera o aceite do ADR-0023), ou as 36 rodadas da bancada no ultrabook.
+O Rafa revisa e faz o merge do PR da onda 3 (bancada) e dos PRs da tarefa 7 (`triage-eval` primeiro, `agent-workflows` depois do G-P1). A tarefa 8 espera o aceite do ADR-0023. As 36 rodadas da bancada ficam para o ultrabook.
 
-ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`, commit fd79c8c no `open-eda-labs.github.io`); a passada dos documentos pela skill `/graphify` ficou pendente.
+ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`); a passada dos documentos pela skill `/graphify` ficou pendente.
