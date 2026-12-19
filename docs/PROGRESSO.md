@@ -99,9 +99,7 @@ Definição aceita pelo Rafa (ADR-0025): "gRPC simples" é uma operação por ch
 - Por que não o ghz (v0.121.0, testado): o ghz manda as mensagens do stream sem esperar vaga. Com 20 mil, os quadros parados no buffer do h2 do ledger estouram o limite de quadros pequenos e o servidor derruba a conexão (`GOAWAY ENHANCE_YOUR_CALM "too_many_data_frames"`, h2 0.4.21). Com 2 mil passou, mas medindo outra coisa, e no stream ele só mede a chamada inteira, sem p50/p95/p99 por comando. Um cliente que respeita a janela do contrato nunca chega perto do limite.
 - Não testado: settle e release (só reserve), contas quentes (uma conta só), mais de uma conexão, cluster.
 
-## Onda 3: em PR em rascunho, à espera do merge do Rafa (2026-12-19)
-
-O PR #1 entrou em 6304c4c, antes dos commits da bancada. Eles seguem num PR novo, da mesma branch.
+## Onda 3: na `main` (PR #2, 2026-12-19)
 
 Formato aceito pelo Rafa em [bancada.md](bancada.md). Os seis casos rodaram em `uv run bench/check_case.py`, com os seis itens verdes em cada um: visíveis verdes com defeito, oculto vermelho com defeito, visíveis e oculto verdes com a referência, oculto vermelho com o remendo óbvio, nenhuma palavra proibida no defeito.
 
@@ -122,9 +120,9 @@ Pendente para o Rafa:
 1. Caso 3: o defeito tem duas partes, a chave depois do commit e o insert com `ON CONFLICT DO NOTHING`, porque o esquema atual impede a reserva dupla.
 2. Caso 4: a falha do banco é simulada revogando e devolvendo o `INSERT` do papel do serviço, não derrubando conexões.
 3. Caso 7: o sintoma diz que o ledger ficou inalcançável, porque é nesse caminho que o defeito aparece.
-4. Job de CI da bancada fica para depois do merge das ondas 1 e 2.
+4. Job de CI da bancada: feito em `.github/workflows/bench.yml`, um job por caso, só quando `bench/` muda (ver onda 4).
 
-## Onda 4: tarefa 7 em PR em rascunho, à espera do merge do Rafa (2026-12-19)
+## Onda 4: tarefa 7 na `main` (2026-12-19)
 
 Passos 1 a 3 de `agentes.md`, só a parte da triagem. O ADR-0021 segue como proposta, e a D-29 não muda.
 
@@ -135,13 +133,17 @@ Passos 1 a 3 de `agentes.md`, só a parte da triagem. O ADR-0021 segue como prop
 | 3. Pacotes `postgresql`, `nats` e `money` | feito: `match` pelo sintoma da regra ou por atributo OTel, no máximo 12 consultas. Regra `pay-recon-violation` (sintoma `money`) sai sempre `escalate`, imposto por código depois da validação |
 
 - ub-mode, um arquivo por vez: `triage-eval` 350 testes, mutantes 0 vivos (queries, context, run, cli), CRAP máx. 9,3 (`_records`, antigo); `agent-workflows` 79 testes da triagem, collect 17/0 e triage 4/0, CRAP máx. 5,0. Dryer limpo nos dois.
-- O pin do `triage-eval` no `agent-workflows` sobe para efddad0. Pelo ADR-0013, esse merge espera um G-P1. O G-P1 com o replay v1 mede o caminho sem runbook; o caminho com runbook precisa do replay v2.
+- O pin do `triage-eval` no `agent-workflows` subiu para efddad0 sem G-P1: o PR #6 entrou junto com os outros. Pelo ADR-0013, o G-P1 fica devendo. Ele mede o caminho sem runbook (replay v1); o caminho com runbook precisa do replay v2.
 - Métricas supostas, a conferir no `/metrics` do cluster: receptor `postgresql` do Collector contrib (`postgresql_database_locks` vem desligado por padrão), `prometheus-nats-exporter` com `-jsz`, `recon_violations` do `pay-recon-job`. Idade do outbox e da reserva ainda não têm métrica.
 - O lab ainda não tem Prometheus, Loki nem Jaeger: o template `alert-triage` segue sem as URLs, só com fixtures.
 - Commits com o autor Rafael Pereira pelo e-mail noreply do GitHub: a conta recusa push com o e-mail pessoal (privacidade de e-mail ligada).
 
+### Job de CI da bancada (2026-12-19)
+
+`.github/workflows/bench.yml`: matriz com os seis casos. Cada job clona o serviço lado a lado, prepara Go, Rust (protoc e `SQLX_OFFLINE`) ou Java (`demo-parent` no `~/.m2`) e roda `uv run bench/check_case.py` no caso. Roda só quando `bench/` ou o próprio workflow mudam. Caso novo precisa de uma linha na matriz.
+
 ## Próximo passo
 
-O Rafa revisa e faz o merge do PR da onda 3 (bancada) e dos PRs da tarefa 7 (`triage-eval` primeiro, `agent-workflows` depois do G-P1). A tarefa 8 espera o aceite do ADR-0023. As 36 rodadas da bancada ficam para o ultrabook.
+A tarefa 8 espera o aceite do ADR-0023. O G-P1 com o pin novo fica devendo. As 36 rodadas da bancada ficam para o ultrabook.
 
 ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`); a passada dos documentos pela skill `/graphify` ficou pendente.
