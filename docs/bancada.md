@@ -57,7 +57,25 @@ Por enquanto a validação roda à mão (`uv run bench/check_case.py bench/cases
 
 Só o serviço no commit `base`, com `defect.patch` aplicado, num repositório novo com um commit único (sem o histórico, para o diff do defeito não virar pista), mais `symptom.md`.
 
-Quando o defeito é incompatível com um teste visível, `defect.patch` remove esse teste: no mundo com defeito, ele não existe. Casos 3 e 6 fazem isso (`concurrent_same_command_id_has_one_effect` e `blocked_account_does_not_delay_others`). Nunca recebe `hidden/`, `fix.patch` nem `naive.patch`.
+Nunca recebe `hidden/`, `fix.patch` nem `naive.patch`.
+
+Quando o defeito é incompatível com um teste visível, `defect.patch` remove esse teste: no mundo com defeito, ele não existe. Aceito pelo Rafa em 2026-12-19 (ADR-0027). Casos 3, 4, 6 e 9 fazem isso:
+
+- 3: remove `concurrent_same_command_id_has_one_effect`.
+- 4: remove `ReadModelTest.ackOnlyAfterCommit`.
+- 6: remove `blocked_account_does_not_delay_others`.
+- 9: tira de `QueryApiTest` a checagem de 404 para conta de outro.
+
+## O que o agente avaliado entrega (ADR-0027)
+
+A correção disparada pelo Argo Workflows entrega duas coisas: a correção e o teste que faltava. Ela roda os dois antes de abrir o PR em rascunho para a revisão humana.
+
+Uma rodada só conta como corrigida quando cumpre os quatro itens:
+
+1. O teste novo do agente falha no código com defeito e passa com a correção dele.
+2. Os testes visíveis passam.
+3. O teste oculto passa.
+4. O PR mostra a saída vermelha e a verde do teste novo.
 
 ## Primeira leva
 

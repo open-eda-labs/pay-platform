@@ -114,12 +114,13 @@ Formato aceito pelo Rafa em [bancada.md](bancada.md). Os seis casos rodaram em `
 
 Em cada linguagem, um sub-agente escreveu os patches e outro escreveu o teste oculto sem ver os patches.
 
+Decidido pelo Rafa (ADR-0027): a falta do teste faz parte do defeito. A correção disparada pelo Argo entrega a correção e o teste que faltava, e roda os dois antes de abrir o PR para revisão humana. Implementação no `agent-workflows`, com o fixer da onda 4.
+
 Pendente para o Rafa:
-1. Aceitar os testes visíveis removidos ou ajustados pelos defeitos (tabela acima). O agente avaliado recebe a árvore sem histórico.
-2. Caso 3: o defeito tem duas partes, a chave depois do commit e o insert com `ON CONFLICT DO NOTHING`, porque o esquema atual impede a reserva dupla.
-3. Caso 4: a falha do banco é simulada revogando e devolvendo o `INSERT` do papel do serviço, não derrubando conexões.
-4. Caso 7: o sintoma diz que o ledger ficou inalcançável, porque é nesse caminho que o defeito aparece.
-5. Job de CI da bancada fica para depois do merge das ondas 1 e 2.
+1. Caso 3: o defeito tem duas partes, a chave depois do commit e o insert com `ON CONFLICT DO NOTHING`, porque o esquema atual impede a reserva dupla.
+2. Caso 4: a falha do banco é simulada revogando e devolvendo o `INSERT` do papel do serviço, não derrubando conexões.
+3. Caso 7: o sintoma diz que o ledger ficou inalcançável, porque é nesse caminho que o defeito aparece.
+4. Job de CI da bancada fica para depois do merge das ondas 1 e 2.
 
 ## Próximo passo
 
