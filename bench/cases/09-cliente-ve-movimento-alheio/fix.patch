@@ -1,0 +1,109 @@
+diff --git b/README.md a/README.md
+index 574ce50..7690a44 100644
+--- b/README.md
++++ a/README.md
+@@ -13,7 +13,7 @@ Leitura e consultas implementadas na onda 1 (2026-12-14). Etapas do plano: P0, P
+ - **Consumidor:** durável `pay-query` no stream `PAY` (`contract/events/stream.json`), assuntos `payment.updated` e `ledger.changed`, confirmação manual, `ack_wait` de 30 s e `max_deliver` sem limite. Um lote de até 100 eventos por transação; a confirmação sai só depois do commit. Lote que falha volta com `nak` em 1 s.
+ - **Repetição:** par `ce-source` e `ce-id` (`processed_event`). **Ordem:** versão por agregado; versão menor ou igual é descartada. Lançamentos entram uma vez, em qualquer ordem.
+ - **Evento inválido:** cabeçalhos e corpo validados pelo JSON Schema da cópia do contrato (`contract/`, commit em `contract/COMMIT`); inválido vai para a tabela `quarantine` e a fila segue.
+-- **Consultas:** JWT HS256 em toda rota; sem token, 401. Pagamento ainda não projetado dá 202 com `Retry-After: 1`, nunca 503. Conta sem evento dá 404.
++- **Consultas:** o `sub` do JWT HS256 é a conta de quem pede. Conta de outro dá 404 nas duas rotas; sem token, 401. Pagamento ainda não projetado dá 202 com `Retry-After: 1`, nunca 503. Conta sem evento dá 404.
+ - **Banco:** esquema `query`, papel `pay_query`; o Flyway cria as tabelas. Banco fora do ar na partida derruba o app (o Flyway migra antes de subir): o reinício do pod cobre esse caso.
+ - **NATS fora do ar na partida:** o app sobe e o jnats reconecta (`connectReconnectOnConnect`); o consumidor é criado quando o NATS responder.
+ - **Lote que o banco recusa:** refeito evento a evento, cada um num savepoint. O que o banco recusa pelo próprio dado (SQLSTATE 22, 23 ou 54) vai para a quarentena e é confirmado; falha de infraestrutura devolve o lote inteiro com `nak`.
+diff --git b/src/main/java/labs/demo/Queries.java a/src/main/java/labs/demo/Queries.java
+index a48f98f..985e328 100644
+--- b/src/main/java/labs/demo/Queries.java
++++ a/src/main/java/labs/demo/Queries.java
+@@ -8,13 +8,17 @@ import org.springframework.http.HttpHeaders;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.jdbc.core.DataClassRowMapper;
+ import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.security.core.annotation.AuthenticationPrincipal;
++import org.springframework.security.oauth2.jwt.Jwt;
+ import org.springframework.web.bind.annotation.GetMapping;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RestController;
+ 
+ /**
+- * As duas consultas (pagamentos.md). O JWT autentica quem pede (Beans). A leitura nunca decide dinheiro.
++ * As duas consultas (pagamentos.md). Dono do dado: o sub do JWT é a conta de quem pede; conta de outro responde
++ * 404. Isso ainda deixa saber se um id de pagamento existe (404 contra o 202 do não projetado): pergunta aberta
++ * ao Rafa. A leitura nunca decide dinheiro.
+  */
+ @RestController
+ @RequestMapping("/v1")
+@@ -32,18 +36,22 @@ class Queries {
+     }
+ 
+     @GetMapping("/payments/{id}")
+-    ResponseEntity<PaymentUpdated> payment(@PathVariable String id) {
++    ResponseEntity<PaymentUpdated> payment(@PathVariable String id, @AuthenticationPrincipal Jwt caller) {
+         List<PaymentUpdated> found = jdbc.query("SELECT * FROM payment WHERE payment_id = ?",
+                 new DataClassRowMapper<>(PaymentUpdated.class), id);
+         if (found.isEmpty()) {
+             // Leitura atrasada não é erro: 202 com Retry-After, nunca 503, que sujaria a taxa de erro.
+             return ResponseEntity.accepted().header(HttpHeaders.RETRY_AFTER, "1").build();
+         }
+-        return ResponseEntity.ok(found.get(0));
++        PaymentUpdated payment = found.get(0);
++        return payment.accountId().equals(caller.getSubject()) ? ResponseEntity.ok(payment) : ResponseEntity.notFound().build();
+     }
+ 
+     @GetMapping("/accounts/{id}/statement")
+-    ResponseEntity<Statement> statement(@PathVariable String id) {
++    ResponseEntity<Statement> statement(@PathVariable String id, @AuthenticationPrincipal Jwt caller) {
++        if (!id.equals(caller.getSubject())) {
++            return ResponseEntity.notFound().build();
++        }
+         List<Balance> balance = jdbc.query("SELECT * FROM account WHERE account_id = ?", new DataClassRowMapper<>(Balance.class), id);
+         if (balance.isEmpty()) {
+             return ResponseEntity.notFound().build();
+diff --git b/src/test/java/labs/demo/QueryApiTest.java a/src/test/java/labs/demo/QueryApiTest.java
+index 7f95653..2c2755d 100644
+--- b/src/test/java/labs/demo/QueryApiTest.java
++++ a/src/test/java/labs/demo/QueryApiTest.java
+@@ -28,7 +28,7 @@ import org.springframework.boot.web.server.LocalServerPort;
+ import org.springframework.test.context.DynamicPropertyRegistry;
+ import org.springframework.test.context.DynamicPropertySource;
+ 
+-/** As duas consultas: JWT em toda rota e leitura atrasada como 202. */
++/** As duas consultas: dono do dado pelo JWT em toda rota e leitura atrasada como 202. */
+ @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+ class QueryApiTest {
+ 
+@@ -41,26 +41,28 @@ class QueryApiTest {
+     }
+ 
+     @Test
+-    void bothRoutesAnswerWithTheAccount() throws Exception {
++    void statementOfAnotherAccountIs404() throws Exception {
+         String acc = id("acc");
+         String pay = id("pay");
+         publish(payment(pay, acc, 1, "SETTLED"));
+         publish(ledger(acc, 1, 98_950, 98_950, entry(id("ent"), pay, 1050, "DEBIT")));
+         await().atMost(Duration.ofSeconds(30)).until(Infra::caughtUp);
+ 
+-        String jwt = token(acc);
++        String owner = token(acc);
++        String other = token(id("acc"));
+         for (String route : List.of("/v1/payments/" + pay, "/v1/accounts/" + acc + "/statement")) {
+-            HttpResponse<String> mine = get(port, route, jwt);
++            HttpResponse<String> mine = get(port, route, owner);
+             assertEquals(200, mine.statusCode(), route);
+             assertTrue(mine.body().contains("\"account_id\":\"" + acc + "\""), mine.body());
++            assertEquals(404, get(port, route, other).statusCode(), route);
+             assertEquals(401, get(port, route, null).statusCode(), route);
+             assertEquals(401, get(port, route, "nao-e-um-jwt").statusCode(), route);
+         }
+-        assertTrue(get(port, "/v1/accounts/" + acc + "/statement", jwt).body()
++        assertTrue(get(port, "/v1/accounts/" + acc + "/statement", owner).body()
+                 .contains("\"posted_cents\":98950,\"available_cents\":98950"));
+     }
+ 
+-    /** Todo token errado, em toda rota, dá 401. */
++    /** Caso 9 da bancada: todo token errado, em toda rota, dá 401. */
+     @Test
+     void wrongTokenIs401OnEveryRoute() throws Exception {
+         String acc = id("acc");
