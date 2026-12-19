@@ -1,0 +1,22 @@
+diff --git a/spi.go b/spi.go
+index b61aa44..7425dc8 100644
+--- a/spi.go
++++ b/spi.go
+@@ -37,7 +37,7 @@ type pacs struct {
+ }
+ 
+ // send manda a ordem (pacs.008). refused: o SPI respondeu 400 ou 409 e não gravou a ordem.
+-// Outro erro é resultado desconhecido: 5xx, prazo ou rede.
++// Outro erro é resultado desconhecido: 5xx ou rede.
+ func (c *spiClient) send(ctx context.Context, e2e string, amount int64) (refused bool, err error) {
+ 	body, _ := json.Marshal(map[string]any{"end_to_end_id": e2e, "amount_cents": amount}) // string e int64: não falha
+ 	ctx, cancel := context.WithTimeout(ctx, spiSendTimeout)
+@@ -49,7 +49,7 @@ func (c *spiClient) send(ctx context.Context, e2e string, amount int64) (refused
+ 	req.Header.Set("Content-Type", "application/json")
+ 	resp, err := c.http.Do(req)
+ 	if err != nil {
+-		return false, err
++		return ctx.Err() != nil, err
+ 	}
+ 	_ = resp.Body.Close()
+ 	switch resp.StatusCode {
