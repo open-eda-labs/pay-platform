@@ -1,0 +1,11 @@
+# Cada item precisa ser recusado pelo esquema.
+- # saldo disponível negativo (regra 2)
+  {account_id: acc-0001, version: 7, posted_cents: 100, available_cents: -1}
+- # lançamento com valor negativo: o sentido vai em kind
+  {account_id: acc-0001, version: 7, posted_cents: 100, available_cents: 100, entry: {entry_id: ent-1, payment_id: pay-1, amount_cents: -1050, kind: DEBIT, booked_at: "2026-12-14T15:30:02Z"}}
+- # data inválida
+  {account_id: acc-0001, version: 7, posted_cents: 100, available_cents: 100, entry: {entry_id: ent-1, payment_id: pay-1, amount_cents: 1050, kind: CREDIT, booked_at: "ontem"}}
+- # versão ausente
+  {account_id: acc-0001, posted_cents: 100, available_cents: 100}
+- # data sem fuso: precisa terminar em Z
+  {account_id: acc-0001, version: 7, posted_cents: 100, available_cents: 100, entry: {entry_id: ent-1, payment_id: pay-1, amount_cents: 1050, kind: CREDIT, booked_at: "2026-12-14T15:30:02"}}

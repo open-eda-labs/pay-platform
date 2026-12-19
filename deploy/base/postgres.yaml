@@ -1,0 +1,28 @@
+# PostgreSQL 18 pelo CloudNativePG (pagamentos.md, Convenção: chart oficial do operador).
+# Serviço de escrita: pay-db-rw. Banco: app, o padrão do initdb do operador.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pay-db
+spec:
+  instances: 1
+  # Imagem do operador para o PostgreSQL 18.7, a versão do compose.yaml.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:219bfbb7aba55a5bb19af7e4969aed6c8c88d1b6e86439a38df66ff3ce84fdcd
+  storage:
+    size: 1Gi
+  bootstrap:
+    initdb:
+      # Papéis e esquemas do db/roles.sql, os mesmos do compose.
+      postInitApplicationSQLRefs:
+        configMapRefs:
+          - name: pay-db-roles
+            key: roles.sql
+  # Só a senha de cada papel; o resto vem do roles.sql. Sem senha no Git: Secrets do kustomization.
+  managed:
+    roles:
+      - {name: pay_command, ensure: present, login: true, passwordSecret: {name: pg-pay-command}}
+      - {name: pay_ledger, ensure: present, login: true, passwordSecret: {name: pg-pay-ledger}}
+      - {name: pay_query, ensure: present, login: true, passwordSecret: {name: pg-pay-query}}
+      - {name: pay_risk, ensure: present, login: true, passwordSecret: {name: pg-pay-risk}}
+      - {name: pay_spi_sim, ensure: present, login: true, passwordSecret: {name: pg-pay-spi-sim}}
+      - {name: pay_recon, ensure: present, login: true, passwordSecret: {name: pg-pay-recon}}

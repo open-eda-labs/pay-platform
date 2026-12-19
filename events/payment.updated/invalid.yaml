@@ -1,0 +1,13 @@
+# Cada item precisa ser recusado pelo esquema.
+- # valor com fração: dinheiro é inteiro em centavos
+  {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 10.5, end_to_end_id: E12345678202612141530abcDEF12345}
+- # valor zero
+  {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 0, end_to_end_id: E12345678202612141530abcDEF12345}
+- # estado fora da lista
+  {payment_id: pay-0001, account_id: acc-0001, version: 3, status: FAILED, amount_cents: 1050, end_to_end_id: E12345678202612141530abcDEF12345}
+- # EndToEndId curto
+  {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 1050, end_to_end_id: E1234}
+- # campo desconhecido
+  {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 1050, end_to_end_id: E12345678202612141530abcDEF12345, payer_name: x}
+- # ISPB com letra minúscula: o XSD do Bacen só aceita [0-9A-Z]
+  {payment_id: pay-0001, account_id: acc-0001, version: 3, status: SENT, amount_cents: 1050, end_to_end_id: E1234567a202612141530abcDEF12345}

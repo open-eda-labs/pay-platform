@@ -1,0 +1,7 @@
+# Cada item precisa ser recusado pelo esquema.
+- # valor como texto
+  {return_id: ret-0001, payment_id: pay-0001, account_id: acc-0001, amount_cents: "500"}
+- # valor acima do int64
+  {return_id: ret-0001, payment_id: pay-0001, account_id: acc-0001, amount_cents: 9223372036854775808}
+- # return_id vazio
+  {return_id: "", payment_id: pay-0001, account_id: acc-0001, amount_cents: 500}

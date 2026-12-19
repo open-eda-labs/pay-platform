@@ -1,0 +1,5 @@
+# Cada item precisa ser recusado pelo esquema.
+- # motivo fora da lista
+  {return_id: ret-0002, payment_id: pay-0002, account_id: acc-0009, amount_cents: 500, reason: OTHER}
+- # sem motivo
+  {return_id: ret-0002, payment_id: pay-0002, account_id: acc-0009, amount_cents: 500}

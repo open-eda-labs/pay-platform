@@ -1,0 +1,10 @@
+account_id: acc-0001
+version: 7
+posted_cents: 98950
+available_cents: 97900
+entry:
+  entry_id: ent-0001
+  payment_id: pay-0001
+  amount_cents: 1050
+  kind: DEBIT
+  booked_at: "2026-12-14T15:30:02Z"

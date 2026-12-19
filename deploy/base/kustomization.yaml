@@ -1,0 +1,125 @@
+# Workload de pagamentos no k3s. Build: ver deploy/README.md (precisa de --enable-helm e de
+# --load-restrictor LoadRestrictionsNone, para ler db/roles.sql e events/stream.json sem cópia).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pay
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - nats-stream.yaml
+  - pay-ledger-ms.yaml
+  - pay-command-ms.yaml
+  - pay-spi-sim.yaml
+  - pay-risk-ms.yaml
+  - pay-query-ms.yaml
+  - pay-recon-job.yaml
+
+helmCharts:
+  - name: nats
+    repo: https://nats-io.github.io/k8s/helm/charts/
+    version: 2.15.3
+    releaseName: nats
+    valuesInline:
+      config:
+        jetstream:
+          enabled: true
+        merge:
+          # Um usuário por serviço (pagamentos.md, Armazenamento). Senhas só no Secret nats-users.
+          # Assinar fica livre (caixas _INBOX das respostas); publicar só no que cada um precisa.
+          authorization:
+            users:
+              # Só o Job do stream usa.
+              - user: nats_admin
+                password: << $NATS_ADMIN_PASSWORD >>
+              - user: pay_command
+                password: << $PAY_COMMAND_PASSWORD >>
+                permissions:
+                  publish:
+                    allow: [payment.updated, return.received, "$JS.API.INFO", "$JS.API.STREAM.INFO.PAY"]
+              - user: pay_ledger
+                password: << $PAY_LEDGER_PASSWORD >>
+                permissions:
+                  publish:
+                    allow:
+                      - ledger.changed
+                      - return.unapplied
+                      - "$JS.API.INFO"
+                      - "$JS.API.STREAM.INFO.PAY"
+                      - "$JS.API.STREAM.NAMES"
+                      - "$JS.API.CONSUMER.>"
+                      - "$JS.ACK.PAY.>"
+              # Contenção do pay-query-ms: lê e confirma, nunca publica evento.
+              - user: pay_query
+                password: << $PAY_QUERY_PASSWORD >>
+                permissions:
+                  publish:
+                    allow:
+                      - "$JS.API.INFO"
+                      - "$JS.API.STREAM.INFO.PAY"
+                      - "$JS.API.STREAM.NAMES"
+                      - "$JS.API.CONSUMER.>"
+                      - "$JS.ACK.PAY.>"
+      container:
+        # A mesma versão do compose.yaml, já provada pelos testes dos serviços.
+        image:
+          fullImageName: nats:2.11.17-alpine@sha256:e4bf19f15fd3218814a4e3c9e0064e1334bd8aa20d5984b9f1a0afd084f8cc00
+        env:
+          NATS_ADMIN_PASSWORD: {valueFrom: {secretKeyRef: {name: nats-users, key: nats_admin}}}
+          PAY_COMMAND_PASSWORD: {valueFrom: {secretKeyRef: {name: nats-users, key: pay_command}}}
+          PAY_LEDGER_PASSWORD: {valueFrom: {secretKeyRef: {name: nats-users, key: pay_ledger}}}
+          PAY_QUERY_PASSWORD: {valueFrom: {secretKeyRef: {name: nats-users, key: pay_query}}}
+      # Sem o reloader, uma imagem a menos para pinar; mudança de configuração reinicia o pod.
+      reloader:
+        enabled: false
+      podTemplate:
+        configChecksumAnnotation: true
+      # O Job do stream já traz o nats-box.
+      natsBox:
+        enabled: false
+
+configMapGenerator:
+  - name: pay-db-roles
+    files: [roles.sql=../../db/roles.sql]
+  - name: pay-stream
+    files: [stream.json=../../events/stream.json]
+
+# Senhas geradas por deploy/new-secrets.sh em secrets/, pasta fora do Git.
+secretGenerator:
+  - name: nats-users
+    files:
+      - nats_admin=secrets/nats-nats_admin
+      - pay_command=secrets/nats-pay_command
+      - pay_ledger=secrets/nats-pay_ledger
+      - pay_query=secrets/nats-pay_query
+  - name: pay-query-jwt
+    files: [DEMO_JWT_SECRET=secrets/pay-query-jwt]
+  # Formato que o CloudNativePG pede para a senha de cada papel (managed.roles).
+  - name: pg-pay-command
+    type: kubernetes.io/basic-auth
+    literals: [username=pay_command]
+    files: [password=secrets/pg-pay_command]
+  - name: pg-pay-ledger
+    type: kubernetes.io/basic-auth
+    literals: [username=pay_ledger]
+    files: [password=secrets/pg-pay_ledger]
+  - name: pg-pay-query
+    type: kubernetes.io/basic-auth
+    literals: [username=pay_query]
+    files: [password=secrets/pg-pay_query]
+  - name: pg-pay-risk
+    type: kubernetes.io/basic-auth
+    literals: [username=pay_risk]
+    files: [password=secrets/pg-pay_risk]
+  - name: pg-pay-spi-sim
+    type: kubernetes.io/basic-auth
+    literals: [username=pay_spi_sim]
+    files: [password=secrets/pg-pay_spi_sim]
+  - name: pg-pay-recon
+    type: kubernetes.io/basic-auth
+    literals: [username=pay_recon]
+    files: [password=secrets/pg-pay_recon]
+
+generatorOptions:
+  # O Cluster do CloudNativePG cita os Secrets por nome, campo que o Kustomize não reescreve.
+  disableNameSuffixHash: true

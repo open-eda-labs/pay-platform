@@ -1,0 +1,5 @@
+ce-id: 0193c1a2-7b3e-7c4d-9e8f-0a1b2c3d4e5f
+ce-source: pay-command-ms
+ce-type: payment.updated
+ce-time: "2026-12-14T15:30:01.123Z"
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
