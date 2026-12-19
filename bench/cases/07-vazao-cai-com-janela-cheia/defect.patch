@@ -1,0 +1,12 @@
+diff --git a/ledger.go b/ledger.go
+index 4a6a063..7453844 100644
+--- a/ledger.go
++++ b/ledger.go
+@@ -54,7 +54,6 @@ func (l *ledger) execute(ctx context.Context, req *ledgerv1.ExecuteRequest) (led
+ 	}
+ 	s, err := l.open()
+ 	if err != nil {
+-		<-l.slots
+ 		return ledgerv1.Outcome_OUTCOME_UNSPECIFIED, err
+ 	}
+ 	c := s.register(req.GetCommandId())
