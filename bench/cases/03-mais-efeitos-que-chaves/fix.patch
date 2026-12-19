@@ -1,0 +1,177 @@
+diff --git a/.sqlx/query-5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0.json b/.sqlx/query-5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0.json
+new file mode 100644
+index 0000000..6f1a8ca
+--- /dev/null
++++ b/.sqlx/query-5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0.json
+@@ -0,0 +1,16 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Text",
++        "Text",
++        "Int8"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0"
++}
+diff --git a/.sqlx/query-eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc.json b/.sqlx/query-eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc.json
+deleted file mode 100644
+index 791862d..0000000
+--- a/.sqlx/query-eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc.json
++++ /dev/null
+@@ -1,16 +0,0 @@
+-{
+-  "db_name": "PostgreSQL",
+-  "query": "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)\n         ON CONFLICT (payment_id) DO NOTHING",
+-  "describe": {
+-    "columns": [],
+-    "parameters": {
+-      "Left": [
+-        "Text",
+-        "Text",
+-        "Int8"
+-      ]
+-    },
+-    "nullable": []
+-  },
+-  "hash": "eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc"
+-}
+diff --git a/src/ledger.rs b/src/ledger.rs
+index e4c4573..5a05bbb 100644
+--- a/src/ledger.rs
++++ b/src/ledger.rs
+@@ -1,5 +1,5 @@
+-//! Comandos do stream: reserva, efetivação e liberação. Efeito e outbox de cada comando entram
+-//! juntos ou nada entra; a chave do comando guarda o resultado para a repetição.
++//! Comandos do stream: reserva, efetivação e liberação. Cada comando é uma transação só: chave de
++//! idempotência, efeito e outbox entram juntos ou nada entra.
+ 
+ use serde_json::{Value, json};
+ use sqlx::{PgConnection, PgPool};
+@@ -97,8 +97,8 @@ async fn apply(
+     traceparent: &str,
+ ) -> Result<(Outcome, bool), Error> {
+     let mut tx = pool.begin().await?;
+-    if let Some(found) = stored(&mut tx, command_id, body).await? {
+-        return Ok(found);
++    if !claim(&mut tx, command_id, body).await? {
++        return stored(&mut tx, command_id, body).await;
+     }
+     let outcome = match body.reserve {
+         Some((account_id, amount_cents)) => {
+@@ -113,32 +113,18 @@ async fn apply(
+         }
+         None => finish(&mut tx, command_id, body, traceparent).await,
+     }?;
++    sqlx::query!(
++        "UPDATE command SET outcome = $2 WHERE command_id = $1",
++        command_id,
++        i32::from(outcome)
++    )
++    .execute(&mut *tx)
++    .await?;
+     tx.commit().await?;
+-    remember(pool, command_id, body, outcome).await?;
+     Ok((outcome, false))
+ }
+ 
+-/// Guarda o resultado do comando: a repetição com o mesmo command_id responde o mesmo.
+-async fn remember(
+-    pool: &PgPool,
+-    command_id: &str,
+-    body: &Body<'_>,
+-    outcome: Outcome,
+-) -> Result<(), Error> {
+-    let mut tx = pool.begin().await?;
+-    if claim(&mut tx, command_id, body).await? {
+-        sqlx::query!(
+-            "UPDATE command SET outcome = $2 WHERE command_id = $1",
+-            command_id,
+-            i32::from(outcome)
+-        )
+-        .execute(&mut *tx)
+-        .await?;
+-    }
+-    tx.commit().await?;
+-    Ok(())
+-}
+-
++/// Grava a chave primeiro: um repetido em paralelo espera este commit e lê o resultado guardado.
+ async fn claim(tx: &mut PgConnection, command_id: &str, body: &Body<'_>) -> Result<bool, Error> {
+     let (account_id, amount_cents) = body.reserve.unzip();
+     let claimed = sqlx::query_scalar!(
+@@ -160,25 +146,22 @@ async fn stored(
+     tx: &mut PgConnection,
+     command_id: &str,
+     body: &Body<'_>,
+-) -> Result<Option<(Outcome, bool)>, Error> {
+-    let Some(stored) = sqlx::query!(
++) -> Result<(Outcome, bool), Error> {
++    let stored = sqlx::query!(
+         "SELECT account_id, amount_cents, outcome FROM command WHERE command_id = $1",
+         command_id
+     )
+-    .fetch_optional(tx)
+-    .await?
+-    else {
+-        return Ok(None);
+-    };
++    .fetch_one(tx)
++    .await?;
+     // O command_id já fixa pagamento e comando; o corpo que sobra é conta e valor.
+     let (account_id, amount_cents) = body.reserve.unzip();
+     if (stored.account_id.as_deref(), stored.amount_cents) != (account_id, amount_cents) {
+-        return Ok(Some(CONFLICT));
++        return Ok(CONFLICT);
+     }
+     let outcome = stored
+         .outcome
+         .ok_or("command sem outcome depois do commit")?;
+-    Ok(Some((Outcome::try_from(outcome)?, true)))
++    Ok((Outcome::try_from(outcome)?, true))
+ }
+ 
+ async fn reserve(
+@@ -213,8 +196,7 @@ async fn reserve(
+         .checked_add(amount_cents)
+         .ok_or(Overflow)?;
+     sqlx::query!(
+-        "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)
+-         ON CONFLICT (payment_id) DO NOTHING",
++        "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)",
+         payment_id,
+         account_id,
+         amount_cents
+diff --git a/tests/ledger.rs b/tests/ledger.rs
+index 31a65f5..5649a05 100644
+--- a/tests/ledger.rs
++++ b/tests/ledger.rs
+@@ -1254,3 +1254,22 @@ async fn outbox_marks_only_after_jetstream_confirms() {
+     .await
+     .expect("linha confirmada continuou sem marca");
+ }
++
++#[tokio::test]
++async fn concurrent_same_command_id_has_one_effect() {
++    let svc = start().await;
++    let account = open_account(&svc.db, 1_000).await;
++    let payment = uid("pay");
++
++    let streams = (0..10).map(|_| {
++        let mut client = svc.client.clone();
++        let req = reserve(&payment, &account, 100);
++        async move { exec(&mut client, vec![req]).await.remove(0) }
++    });
++    let responses = futures::future::join_all(streams).await;
++    assert!(responses.iter().all(|r| outcome(r) == Outcome::Applied));
++    assert_eq!(responses.iter().filter(|r| !r.duplicate).count(), 1);
++    assert_eq!(balance(&svc.db, &account).await, (1_000, 100));
++    let events = "SELECT count(*) FROM outbox WHERE payload->>'account_id' = $1";
++    assert_eq!(count(&svc.db, events, &account).await, 1);
++}

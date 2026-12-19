@@ -1,0 +1,58 @@
+diff --git a/.sqlx/query-5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0.json b/.sqlx/query-5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0.json
+new file mode 100644
+index 0000000..6f1a8ca
+--- /dev/null
++++ b/.sqlx/query-5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0.json
+@@ -0,0 +1,16 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Text",
++        "Text",
++        "Int8"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "5ab1e9be6b2f8d3d95ea77aaa83108cc78ef8af43f7d94b8d492e3d4a2e8d3b0"
++}
+diff --git a/.sqlx/query-eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc.json b/.sqlx/query-eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc.json
+deleted file mode 100644
+index 791862d..0000000
+--- a/.sqlx/query-eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc.json
++++ /dev/null
+@@ -1,16 +0,0 @@
+-{
+-  "db_name": "PostgreSQL",
+-  "query": "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)\n         ON CONFLICT (payment_id) DO NOTHING",
+-  "describe": {
+-    "columns": [],
+-    "parameters": {
+-      "Left": [
+-        "Text",
+-        "Text",
+-        "Int8"
+-      ]
+-    },
+-    "nullable": []
+-  },
+-  "hash": "eab165f1fbc1fbc531c83801932fe60d7aa83efbdc920c73af9f69778ed898bc"
+-}
+diff --git a/src/ledger.rs b/src/ledger.rs
+index e4c4573..a052726 100644
+--- a/src/ledger.rs
++++ b/src/ledger.rs
+@@ -213,8 +213,7 @@ async fn reserve(
+         .checked_add(amount_cents)
+         .ok_or(Overflow)?;
+     sqlx::query!(
+-        "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)
+-         ON CONFLICT (payment_id) DO NOTHING",
++        "INSERT INTO reservation (payment_id, account_id, amount_cents) VALUES ($1, $2, $3)",
+         payment_id,
+         account_id,
+         amount_cents
