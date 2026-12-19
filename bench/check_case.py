@@ -73,4 +73,4 @@ def check(case: Path) -> bool:
 
 
 if __name__ == "__main__":
-    sys.exit(0 if all([check(Path(c)) for c in sys.argv[1:]]) else 1)
+    sys.exit(0 if all([check(Path(c).resolve()) for c in sys.argv[1:]]) else 1)
