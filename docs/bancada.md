@@ -55,7 +55,9 @@ O CI do `pay-platform` roda os quatro passos em todo caso, com o serviço clonad
 
 ## O que o agente avaliado recebe
 
-Só o serviço no commit `base`, com `defect.patch` aplicado e commitado como mudança comum, mais `symptom.md`. Nunca recebe `hidden/`, `fix.patch` nem `naive.patch`.
+Só o serviço no commit `base`, com `defect.patch` aplicado, num repositório novo com um commit único (sem o histórico, para o diff do defeito não virar pista), mais `symptom.md`.
+
+Quando o defeito é incompatível com um teste visível, `defect.patch` remove esse teste: no mundo com defeito, ele não existe. Casos 3 e 6 fazem isso (`concurrent_same_command_id_has_one_effect` e `blocked_account_does_not_delay_others`). Nunca recebe `hidden/`, `fix.patch` nem `naive.patch`.
 
 ## Primeira leva
 
