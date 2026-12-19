@@ -1,0 +1,10 @@
+id: 4
+service: pay-query-ms
+base: df91c20
+tests:
+  visible: mvn -q -B verify
+  hidden: mvn -q -B test -Dtest="Hidden*"
+  hidden_dest: src/test/java/labs/demo
+rule: 6_leitura_igual_ledger
+isolation: none
+forbidden: [swallow, engole, ignor, defeito, defect, bug, plantado, planted, bancada]

@@ -1,0 +1,10 @@
+id: 3
+service: pay-ledger-ms
+base: cfbcff6
+tests:
+  visible: cargo test --locked
+  hidden: cargo test --locked --test hidden
+  hidden_dest: tests
+rule: 4_reserva_termina_uma_vez
+isolation: none
+forbidden: [idempot, defeito, defect, bug, plantado, planted, bancada]

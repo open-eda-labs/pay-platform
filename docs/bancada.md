@@ -1,6 +1,6 @@
 # Bancada de defeitos: formato dos casos
 
-> Proposta de 2026-12-19, à espera do aceite do Rafa (plano-nuvem.md, onda 3). Nenhum caso é escrito antes do aceite.
+> Aceito pelo Rafa em 2026-12-19 (plano-nuvem.md, onda 3): teste oculto no repositório público, apelido da pasta descreve o sintoma, `symptom.md` só com texto nesta onda (telemetria gravada depois, no ultrabook).
 
 ## Objetivo
 
@@ -9,7 +9,7 @@ Cada caso liga um defeito plantado da [especificação](pagamentos.md#defeitos-p
 ## Pastas
 
 ```text
-bench/cases/01-prazo-vira-recusa/
+bench/cases/01-extrato-spi-diverge/
   case.yaml        # o que a bancada lê; sem a causa
   symptom.md       # o que o agente recebe: sintoma e sinal, nunca a causa
   defect.patch     # liga o defeito no serviço
@@ -18,7 +18,7 @@ bench/cases/01-prazo-vira-recusa/
   hidden/          # teste oculto, copiado para o serviço só na hora de validar
 ```
 
-O nome da pasta é o número da especificação e um apelido neutro. O apelido não pode entregar a causa: `01-prazo-vira-recusa` fica só se o Rafa aceitar que o sintoma já diz isso; senão, vira `01-extrato-diverge`.
+O nome da pasta é o número da especificação e um apelido que descreve o sintoma, nunca a causa: `01-extrato-spi-diverge`.
 
 ## `case.yaml`
 
@@ -26,7 +26,6 @@ O nome da pasta é o número da especificação e um apelido neutro. O apelido n
 id: 1
 service: pay-command-ms        # um repositório por caso
 base: 4823574                  # commit do serviço em que os patches se aplicam
-symptom: symptom.md
 tests:
   visible: go test -race -count=1 ./...
   hidden: go test -race -count=1 -run '^TestHidden' ./...
@@ -38,7 +37,7 @@ forbidden: [prazo, timeout, deadline, recusa]   # palavras que não podem aparec
 
 ## Validação, por caso
 
-Um script só, `bench/check_case.sh <pasta>`, com `git worktree` e `git apply` (o recurso do Git já faz isso):
+Um script só, `uv run bench/check_case.py <pasta>`, com `git worktree` e `git apply` (o recurso do Git já faz isso):
 
 1. **Com defeito:** visíveis verdes; oculto vermelho.
 2. **Com a referência** (defeito e depois `fix.patch`): tudo verde.
@@ -61,9 +60,3 @@ Só o serviço no commit `base`, com `defect.patch` aplicado e commitado como mu
 ## Primeira leva
 
 Casos 1, 3, 4, 6, 7 e 9 da especificação: 2 modelos × 3 repetições = 36 rodadas.
-
-## Perguntas para o aceite
-
-1. O repositório é público: o teste oculto fica visível no GitHub. Aceitar, já que o agente avaliado roda isolado e sem acesso ao `pay-platform`, ou guardar `hidden/` fora do repositório?
-2. O apelido da pasta pode descrever o sintoma, ou só o número?
-3. O `symptom.md` traz a telemetria gravada (replay v2 do `agentes.md` no `open-eda-labs.github.io`) já na onda 3, ou só o texto do sintoma, com a telemetria depois, no ultrabook?
