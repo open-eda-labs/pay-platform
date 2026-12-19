@@ -77,11 +77,12 @@ Perguntas para o Rafa:
 | 5. `pay-command-ms` com 2 réplicas (decisão do Rafa, 2026-12-16) | feito no PR #1 do `pay-command-ms` (75654c8): passo da saga e outbox com `FOR UPDATE SKIP LOCKED`, um leitor do SPI por ISPB com lock no PostgreSQL, teste com duas instâncias no mesmo banco. Mutator por arquivo: saga.go 59/0, spi.go 60/0, outbox.go 5/0, main.go 15/0 (2 sem cobertura no `os.Exit`); CRAP máx. 9,1; dryer limpo |
 
 - Nesta nuvem, as imagens saíram de cópias locais dos Dockerfiles com o CA do proxy (nunca commitadas); os Dockerfiles dos serviços constroem sem mudança. `docker compose up --build` puro ainda precisa de prova fora da nuvem (ultrabook ou Actions).
-- Pendente para o Rafa: não há rota para abrir conta nem pôr saldo. O teste cria a conta por SQL no esquema `ledger`, com a contrapartida na conta interna `internal:e2e-funding` (a transação soma zero). Confirmar, ou definir como uma conta nasce.
+- Decidido pelo Rafa (ADR-0024): o workload imita um pagamento instantâneo observado, não um banco. Conta e saldo nascem por semente (SQL), com contrapartida numa conta interna `internal:*`.
+- Decidido pelo Rafa (ADR-0025): a definição de "gRPC simples" abaixo. Decisões do `deploy/` no ADR-0026.
 
 ### Stream contra gRPC simples no `pay-ledger-ms` (2026-12-18)
 
-Decisão minha, pendente para o Rafa: "gRPC simples" é uma operação por chamada (abre o stream, manda 1 comando, lê 1 resposta, fecha), com 32 chamadas em voo numa conexão; o "stream" é um stream só, com o próximo comando saindo quando volta uma resposta (janela de 32). Mesma carga (reservas de 1 centavo, conta sorteada entre 64 criadas por SQL), mesmo ledger e banco do compose, mesmo cliente (`bench/ledger-stream/load.py`, Python com `grpcio` 1.86.1). Latência medida por comando, do envio à resposta. Cada rodada sobe o ledger do zero, alterna a ordem dos modos e termina com `down --volumes`.
+Definição aceita pelo Rafa (ADR-0025): "gRPC simples" é uma operação por chamada (abre o stream, manda 1 comando, lê 1 resposta, fecha), com 32 chamadas em voo numa conexão; o "stream" é um stream só, com o próximo comando saindo quando volta uma resposta (janela de 32). Mesma carga (reservas de 1 centavo, conta sorteada entre 64 criadas por SQL), mesmo ledger e banco do compose, mesmo cliente (`bench/ledger-stream/load.py`, Python com `grpcio` 1.86.1). Latência medida por comando, do envio à resposta. Cada rodada sobe o ledger do zero, alterna a ordem dos modos e termina com `down --volumes`.
 
 | Rodada | Modo | Comandos | s | op/s | p50 ms | p95 ms | p99 ms | Erros gRPC | Fora de `APPLIED` |
 |---|---|---|---|---|---|---|---|---|---|

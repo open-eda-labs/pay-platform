@@ -54,11 +54,6 @@ kustomize build --enable-helm --load-restrictor LoadRestrictionsNone deploy/base
 - Cada serviço publica no NATS só os próprios eventos e usa só o próprio papel no banco.
 - Tudo é `ClusterIP`: sem Ingress e sem NodePort.
 
-## Pendências para o Rafa
+## Decisões
 
-1. `pay-command-ms` com duas réplicas, como decidido. O código atual (`b18d8c3`) ainda diz "uma réplica só": a fila da saga não usa `FOR UPDATE SKIP LOCKED` e a leitura do SPI é feita para um leitor por ISPB (com dois, um confirma o lote do outro). Até essa mudança entrar no serviço, a segunda réplica é insegura.
-2. CronJob do `pay-recon-job` a cada 5 minutos, escolha minha.
-3. Limite do `pay-query-ms` em 1 CPU e 768 MiB, escolha minha.
-4. Permissões do NATS por usuário escritas pela API do JetStream, sem prova em cluster: o consumidor do `pay-ledger-ms` e o do `pay-query-ms` podem precisar de mais algum assunto `$JS.API.*`.
-5. Banco `app`, o padrão do CloudNativePG; uma instância, 1 GiB. JetStream com o PVC padrão do chart (10 GiB).
-6. Sem coletor OTLP na base: os serviços Python rodam com `opentelemetry-instrument` e vão reclamar do exportador até a observabilidade entrar.
+As escolhas deste `deploy/` foram aceitas pelo Rafa em 2026-12-19 e estão no ADR-0026 (`open-eda-labs.github.io/docs/adr/0026-deploy-do-workload-no-k3s.md`). As 2 réplicas do `pay-command-ms` estão no PR #1 do serviço (`FOR UPDATE SKIP LOCKED` e um leitor do SPI por ISPB). Falta provar em cluster as permissões `$JS.API.*` dos usuários NATS.

@@ -116,7 +116,7 @@ def chaos(progress, kills):
 
 @pytest.fixture(scope="module")
 def accounts():
-    """Contas por SQL, como no test_flow.py: não há rota para abrir conta (pendente para o Rafa)."""
+    """Contas por SQL, como no test_flow.py: conta nasce por semente (ADR-0024)."""
     tag = uuid.uuid4().hex[:8]
     accs = [f"acc-chaos-{tag}-{n:02d}" for n in range(ACCOUNTS)]
     with psycopg.connect(DB) as conn:
