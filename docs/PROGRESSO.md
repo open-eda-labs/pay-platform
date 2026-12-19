@@ -101,6 +101,6 @@ Definição aceita pelo Rafa (ADR-0025): "gRPC simples" é uma operação por ch
 
 ## Próximo passo
 
-O Rafa revisa e faz o merge dos PRs das ondas 0, 1 e 2 (a onda 2 está empilhada na onda 1). Depois, a onda 3 (tarefa 6, bancada) começa, com o aceite do Rafa sobre o formato dos casos antes do primeiro.
+Formato da bancada proposto em [bancada.md](bancada.md), à espera do aceite do Rafa. O Rafa revisa e faz o merge dos PRs das ondas 0, 1 e 2 (a onda 2 está empilhada na onda 1). Depois, a onda 3 (tarefa 6, bancada) começa, com o aceite do Rafa sobre o formato dos casos antes do primeiro.
 
 ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`, commit fd79c8c no `open-eda-labs.github.io`); a passada dos documentos pela skill `/graphify` ficou pendente.
