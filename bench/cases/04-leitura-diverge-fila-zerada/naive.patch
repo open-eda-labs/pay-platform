@@ -1,0 +1,34 @@
+diff --git a/src/main/java/labs/demo/Projector.java b/src/main/java/labs/demo/Projector.java
+index ac6e6dc..7e7d5c4 100644
+--- a/src/main/java/labs/demo/Projector.java
++++ b/src/main/java/labs/demo/Projector.java
+@@ -175,13 +175,22 @@ class Projector implements SmartLifecycle {
+      */
+     private void projectOneByOne(List<Message> batch) {
+         for (Message m : batch) {
+-            try {
+-                tx.executeWithoutResult(status -> apply(m));
+-            } catch (DataAccessException e) {
+-                if (causedByEvent(e)) {
+-                    quarantine(m, headers(m), "o banco recusou o evento: SQLSTATE " + sqlState(e));
+-                } else {
+-                    LOG.error("evento de {} não gravado ({})", m.getSubject(), e.getClass().getSimpleName());
++            for (int attempt = 1; ; attempt++) {
++                try {
++                    tx.executeWithoutResult(status -> apply(m));
++                    break;
++                } catch (DataAccessException e) {
++                    if (causedByEvent(e)) {
++                        quarantine(m, headers(m), "o banco recusou o evento: SQLSTATE " + sqlState(e));
++                        break;
++                    }
++                    if (attempt == 3) {
++                        LOG.error("evento de {} não gravado ({})", m.getSubject(), e.getClass().getSimpleName());
++                        break;
++                    }
++                    LOG.warn("evento de {} não gravado ({}); tenta de novo em {}", m.getSubject(),
++                            e.getClass().getSimpleName(), RETRY);
++                    sleep();
+                 }
+             }
+             m.ack();

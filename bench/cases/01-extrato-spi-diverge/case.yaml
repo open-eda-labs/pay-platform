@@ -1,0 +1,10 @@
+id: 1
+service: pay-command-ms
+base: 75654c8
+tests:
+  visible: go test -race -count=1 ./...
+  hidden: go test -race -count=1 -run "^TestHidden" .
+  hidden_dest: .
+rule: 5_liquidado_nos_tres_lados
+isolation: none
+forbidden: [prazo, timeout, deadline, defeito, defect, bug, plantado, planted, bancada]

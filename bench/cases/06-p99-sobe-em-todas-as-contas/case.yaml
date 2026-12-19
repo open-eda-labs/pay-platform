@@ -1,0 +1,10 @@
+id: 6
+service: pay-ledger-ms
+base: cfbcff6
+tests:
+  visible: cargo test --locked
+  hidden: cargo test --locked --test hidden
+  hidden_dest: tests
+rule: 2_disponivel_nunca_negativo
+isolation: none
+forbidden: [global, defeito, defect, bug, plantado, planted, bancada]

@@ -1,0 +1,10 @@
+id: 7
+service: pay-command-ms
+base: 75654c8
+tests:
+  visible: go test -race -count=1 ./...
+  hidden: go test -race -count=1 -run "^TestHidden" .
+  hidden_dest: .
+rule: 4_reserva_termina_uma_vez
+isolation: none
+forbidden: [leak, vaza, defeito, defect, bug, plantado, planted, bancada]

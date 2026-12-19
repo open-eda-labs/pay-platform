@@ -1,0 +1,16 @@
+diff --git a/ledger.go b/ledger.go
+index 7453844..b158311 100644
+--- a/ledger.go
++++ b/ledger.go
+@@ -53,6 +53,11 @@ func (l *ledger) execute(ctx context.Context, req *ledgerv1.ExecuteRequest) (led
+ 		return ledgerv1.Outcome_OUTCOME_UNSPECIFIED, ctx.Err()
+ 	}
+ 	s, err := l.open()
++	for err != nil && ctx.Err() == nil {
++		// ledger fora: tenta abrir de novo em vez de devolver erro
++		sleepCtx(ctx, ledgerRetryAfter)
++		s, err = l.open()
++	}
+ 	if err != nil {
+ 		return ledgerv1.Outcome_OUTCOME_UNSPECIFIED, err
+ 	}

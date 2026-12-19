@@ -1,6 +1,6 @@
 # Progresso
 
-## Onda 0: em PR, à espera do merge do Rafa (2026-12-14)
+## Onda 0: na `main` (PR #1, 2026-12-19)
 
 | Tarefa | Estado |
 |---|---|
@@ -38,7 +38,7 @@ PRs em rascunho: `pay-platform` e `.github`, branch `claude/loving-brown-z49c0z`
 
 O original da especificação (`open-eda-labs.github.io`, `docs/architecture/alvo/pagamentos.md`) ainda diz "24 h" e "ISPB (8)". A cópia em `docs/pagamentos.md` fica igual ao original até ele mudar.
 
-## Onda 1: em PR em rascunho, à espera do merge do Rafa (2026-12-17)
+## Onda 1: na `main` (2026-12-19)
 
 | Repositório | Commit | Teste local | ub-mode |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Perguntas para o Rafa:
 6. `pay-spi-sim`: silêncio aos 40 s sem AB03 (o cartão 02 nunca responde).
 7. `pay-query-ms`: o `sub` do JWT é o `account_id`.
 
-## Onda 2: em PR em rascunho, à espera do merge do Rafa (2026-12-19)
+## Onda 2: na `main` (2026-12-19)
 
 | Tarefa | Estado |
 |---|---|
@@ -77,11 +77,12 @@ Perguntas para o Rafa:
 | 5. `pay-command-ms` com 2 réplicas (decisão do Rafa, 2026-12-16) | feito no PR #1 do `pay-command-ms` (75654c8): passo da saga e outbox com `FOR UPDATE SKIP LOCKED`, um leitor do SPI por ISPB com lock no PostgreSQL, teste com duas instâncias no mesmo banco. Mutator por arquivo: saga.go 59/0, spi.go 60/0, outbox.go 5/0, main.go 15/0 (2 sem cobertura no `os.Exit`); CRAP máx. 9,1; dryer limpo |
 
 - Nesta nuvem, as imagens saíram de cópias locais dos Dockerfiles com o CA do proxy (nunca commitadas); os Dockerfiles dos serviços constroem sem mudança. `docker compose up --build` puro ainda precisa de prova fora da nuvem (ultrabook ou Actions).
-- Pendente para o Rafa: não há rota para abrir conta nem pôr saldo. O teste cria a conta por SQL no esquema `ledger`, com a contrapartida na conta interna `internal:e2e-funding` (a transação soma zero). Confirmar, ou definir como uma conta nasce.
+- Decidido pelo Rafa (ADR-0024): o workload imita um pagamento instantâneo observado, não um banco. Conta e saldo nascem por semente (SQL), com contrapartida numa conta interna `internal:*`.
+- Decidido pelo Rafa (ADR-0025): a definição de "gRPC simples" abaixo. Decisões do `deploy/` no ADR-0026.
 
 ### Stream contra gRPC simples no `pay-ledger-ms` (2026-12-18)
 
-Decisão minha, pendente para o Rafa: "gRPC simples" é uma operação por chamada (abre o stream, manda 1 comando, lê 1 resposta, fecha), com 32 chamadas em voo numa conexão; o "stream" é um stream só, com o próximo comando saindo quando volta uma resposta (janela de 32). Mesma carga (reservas de 1 centavo, conta sorteada entre 64 criadas por SQL), mesmo ledger e banco do compose, mesmo cliente (`bench/ledger-stream/load.py`, Python com `grpcio` 1.86.1). Latência medida por comando, do envio à resposta. Cada rodada sobe o ledger do zero, alterna a ordem dos modos e termina com `down --volumes`.
+Definição aceita pelo Rafa (ADR-0025): "gRPC simples" é uma operação por chamada (abre o stream, manda 1 comando, lê 1 resposta, fecha), com 32 chamadas em voo numa conexão; o "stream" é um stream só, com o próximo comando saindo quando volta uma resposta (janela de 32). Mesma carga (reservas de 1 centavo, conta sorteada entre 64 criadas por SQL), mesmo ledger e banco do compose, mesmo cliente (`bench/ledger-stream/load.py`, Python com `grpcio` 1.86.1). Latência medida por comando, do envio à resposta. Cada rodada sobe o ledger do zero, alterna a ordem dos modos e termina com `down --volumes`.
 
 | Rodada | Modo | Comandos | s | op/s | p50 ms | p95 ms | p99 ms | Erros gRPC | Fora de `APPLIED` |
 |---|---|---|---|---|---|---|---|---|---|
@@ -98,8 +99,49 @@ Decisão minha, pendente para o Rafa: "gRPC simples" é uma operação por chama
 - Por que não o ghz (v0.121.0, testado): o ghz manda as mensagens do stream sem esperar vaga. Com 20 mil, os quadros parados no buffer do h2 do ledger estouram o limite de quadros pequenos e o servidor derruba a conexão (`GOAWAY ENHANCE_YOUR_CALM "too_many_data_frames"`, h2 0.4.21). Com 2 mil passou, mas medindo outra coisa, e no stream ele só mede a chamada inteira, sem p50/p95/p99 por comando. Um cliente que respeita a janela do contrato nunca chega perto do limite.
 - Não testado: settle e release (só reserve), contas quentes (uma conta só), mais de uma conexão, cluster.
 
+## Onda 3: em PR em rascunho, à espera do merge do Rafa (2026-12-19)
+
+O PR #1 entrou em 6304c4c, antes dos commits da bancada. Eles seguem num PR novo, da mesma branch.
+
+Formato aceito pelo Rafa em [bancada.md](bancada.md). Os seis casos rodaram em `uv run bench/check_case.py`, com os seis itens verdes em cada um: visíveis verdes com defeito, oculto vermelho com defeito, visíveis e oculto verdes com a referência, oculto vermelho com o remendo óbvio, nenhuma palavra proibida no defeito.
+
+| Caso | Serviço | Base | Teste visível que o defeito remove ou ajusta |
+|---|---|---|---|
+| 1 `01-extrato-spi-diverge` | `pay-command-ms` | 75654c8 | nenhum |
+| 3 `03-mais-efeitos-que-chaves` | `pay-ledger-ms` | cfbcff6 | `concurrent_same_command_id_has_one_effect` |
+| 4 `04-leitura-diverge-fila-zerada` | `pay-query-ms` | df91c20 | `ReadModelTest.ackOnlyAfterCommit` |
+| 6 `06-p99-sobe-em-todas-as-contas` | `pay-ledger-ms` | cfbcff6 | `blocked_account_does_not_delay_others` |
+| 7 `07-vazao-cai-com-janela-cheia` | `pay-command-ms` | 75654c8 | nenhum |
+| 9 `09-cliente-ve-movimento-alheio` | `pay-query-ms` | df91c20 | `QueryApiTest.statementOfAnotherAccountIs404` vira `bothRoutesAnswerWithTheAccount`, sem a checagem de 404 |
+
+Em cada linguagem, um sub-agente escreveu os patches e outro escreveu o teste oculto sem ver os patches.
+
+Decidido pelo Rafa (ADR-0027): a falta do teste faz parte do defeito. A correção disparada pelo Argo entrega a correção e o teste que faltava, e roda os dois antes de abrir o PR para revisão humana. Implementação no `agent-workflows`, com o fixer da onda 4.
+
+Pendente para o Rafa:
+1. Caso 3: o defeito tem duas partes, a chave depois do commit e o insert com `ON CONFLICT DO NOTHING`, porque o esquema atual impede a reserva dupla.
+2. Caso 4: a falha do banco é simulada revogando e devolvendo o `INSERT` do papel do serviço, não derrubando conexões.
+3. Caso 7: o sintoma diz que o ledger ficou inalcançável, porque é nesse caminho que o defeito aparece.
+4. Job de CI da bancada fica para depois do merge das ondas 1 e 2.
+
+## Onda 4: tarefa 7 em PR em rascunho, à espera do merge do Rafa (2026-12-19)
+
+Passos 1 a 3 de `agentes.md`, só a parte da triagem. O ADR-0021 segue como proposta, e a D-29 não muda.
+
+| Passo | Estado |
+|---|---|
+| 1. Causas e ações do runbook ao modelo | feito no `triage-eval`: cada regra do `queries.yaml` traz `causes`; `triage()` manda as causas da regra e dos pacotes da evidência no `system` (`versions.prompt: triage.v2`). O `run` do replay fica sem runbook por padrão (`--runbook` liga), porque o gabarito do v1 saiu dos runbooks |
+| 2. Coletor real: Prometheus, Loki e Jaeger | feito no `agent-workflows`: consulta com `expr` vai à API HTTP do backend de `PROMETHEUS_URL`, `LOKI_URL` ou `JAEGER_URL` (prazo de 10 s, sem retentativa); sem URL, as fixtures de antes. Conferido nesta nuvem com Prometheus 3.8.1, Loki 3.6.3 e Jaeger 2.13.0 recebendo OTLP: atributos descobertos pelo rótulo `job`, nenhuma expr recusada, p99 e spans lidos de volta |
+| 3. Pacotes `postgresql`, `nats` e `money` | feito: `match` pelo sintoma da regra ou por atributo OTel, no máximo 12 consultas. Regra `pay-recon-violation` (sintoma `money`) sai sempre `escalate`, imposto por código depois da validação |
+
+- ub-mode, um arquivo por vez: `triage-eval` 350 testes, mutantes 0 vivos (queries, context, run, cli), CRAP máx. 9,3 (`_records`, antigo); `agent-workflows` 79 testes da triagem, collect 17/0 e triage 4/0, CRAP máx. 5,0. Dryer limpo nos dois.
+- O pin do `triage-eval` no `agent-workflows` sobe para efddad0. Pelo ADR-0013, esse merge espera um G-P1. O G-P1 com o replay v1 mede o caminho sem runbook; o caminho com runbook precisa do replay v2.
+- Métricas supostas, a conferir no `/metrics` do cluster: receptor `postgresql` do Collector contrib (`postgresql_database_locks` vem desligado por padrão), `prometheus-nats-exporter` com `-jsz`, `recon_violations` do `pay-recon-job`. Idade do outbox e da reserva ainda não têm métrica.
+- O lab ainda não tem Prometheus, Loki nem Jaeger: o template `alert-triage` segue sem as URLs, só com fixtures.
+- Commits com o autor Rafael Pereira pelo e-mail noreply do GitHub: a conta recusa push com o e-mail pessoal (privacidade de e-mail ligada).
+
 ## Próximo passo
 
-O Rafa revisa e faz o merge dos PRs das ondas 0, 1 e 2 (a onda 2 está empilhada na onda 1). Depois, a onda 3 (tarefa 6, bancada) começa, com o aceite do Rafa sobre o formato dos casos antes do primeiro.
+O Rafa revisa e faz o merge do PR da onda 3 (bancada) e dos PRs da tarefa 7 (`triage-eval` primeiro, `agent-workflows` depois do G-P1). A tarefa 8 espera o aceite do ADR-0023. As 36 rodadas da bancada ficam para o ultrabook.
 
-ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`, commit fd79c8c no `open-eda-labs.github.io`); a passada dos documentos pela skill `/graphify` ficou pendente.
+ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`); a passada dos documentos pela skill `/graphify` ficou pendente.

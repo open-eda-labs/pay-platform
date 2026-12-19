@@ -1,0 +1,13 @@
+diff --git a/main.go b/main.go
+index b9ba31b..a803556 100644
+--- a/main.go
++++ b/main.go
+@@ -49,7 +49,7 @@ const (
+ 	riskTimeout       = 50 * time.Millisecond  // contrato do RiskService
+ 	ledgerTimeout     = 5 * time.Second        // por comando; estourou, o stream recomeça e o comando se repete
+ 	ledgerRetryAfter  = 500 * time.Millisecond // OUTCOME_RETRY ou sem resposta: repete com o mesmo command_id
+-	spiSendTimeout    = 5 * time.Second        // estourou, vira UNKNOWN e o reenvio de 10 s cobre; nunca recusa
++	spiSendTimeout    = 30 * time.Second       // SPI lento no pico: espera mais antes de desistir do envio
+ 	spiPullTimeout    = 30 * time.Second       // cobre o long-poll do SPI, 5 s, com folga
+ 	spiRetryAfter     = time.Second            // leitura do SPI falhou: tenta de novo
+ 	publishTimeout    = 5 * time.Second        // espera da confirmação (PubAck) do JetStream
