@@ -1,0 +1,85 @@
+diff --git a/src/ledger.rs b/src/ledger.rs
+index 5a05bbb..55d33ac 100644
+--- a/src/ledger.rs
++++ b/src/ledger.rs
+@@ -17,6 +17,9 @@ pub(crate) const SPI_SETTLEMENT: &str = "internal:spi-settlement";
+ /// Conflito nunca é repetição: nada foi guardado para este corpo.
+ const CONFLICT: (Outcome, bool) = (Outcome::Conflict, false);
+ 
++/// Vez de cada comando no banco: o outbox recebe os eventos na ordem dos commits.
++static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
++
+ /// Estouro de int64 em centavos: erro permanente, repetir dá o mesmo estouro.
+ #[derive(Debug)]
+ pub(crate) struct Overflow;
+@@ -96,6 +99,7 @@ async fn apply(
+     body: &Body<'_>,
+     traceparent: &str,
+ ) -> Result<(Outcome, bool), Error> {
++    let _turn = TURN.lock().await;
+     let mut tx = pool.begin().await?;
+     if !claim(&mut tx, command_id, body).await? {
+         return stored(&mut tx, command_id, body).await;
+diff --git a/tests/ledger.rs b/tests/ledger.rs
+index 5649a05..ad28bf9 100644
+--- a/tests/ledger.rs
++++ b/tests/ledger.rs
+@@ -895,58 +895,6 @@ async fn return_redelivered_after_database_failure() {
+     assert_books(&svc.db).await;
+ }
+ 
+-#[tokio::test]
+-async fn blocked_account_does_not_delay_others() {
+-    let svc = start().await;
+-    let blocked = open_account(&svc.db, 1_000).await;
+-    let mut others = Vec::new();
+-    for _ in 0..5 {
+-        others.push(open_account(&svc.db, 1_000).await);
+-    }
+-
+-    let mut blocker = svc.db.begin().await.unwrap();
+-    sqlx::query("SELECT 1 FROM account WHERE id = $1 FOR UPDATE")
+-        .bind(&blocked)
+-        .execute(&mut *blocker)
+-        .await
+-        .unwrap();
+-
+-    // Um stream com a janela inteira, 32 comandos, presa na conta travada.
+-    let stuck: Vec<ExecuteRequest> = (0..32)
+-        .map(|_| reserve(&uid("pay"), &blocked, 10))
+-        .collect();
+-    let mut client = svc.client.clone();
+-    let stuck = tokio::spawn(async move { exec(&mut client, stuck).await });
+-    sleep(Duration::from_millis(300)).await;
+-
+-    // Outro stream, com outras contas, anda enquanto isso.
+-    let free = others
+-        .iter()
+-        .map(|a| reserve(&uid("pay"), a, 100))
+-        .collect();
+-    let mut client = svc.client.clone();
+-    let responses = timeout(Duration::from_secs(3), exec(&mut client, free))
+-        .await
+-        .expect("conta livre esperou a conta bloqueada");
+-    assert!(responses.iter().all(|r| outcome(r) == Outcome::Applied));
+-    assert!(!stuck.is_finished());
+-
+-    blocker.rollback().await.unwrap();
+-    let responses = timeout(Duration::from_secs(3), stuck)
+-        .await
+-        .expect("conta bloqueada não andou depois de liberada")
+-        .unwrap();
+-    assert_eq!(
+-        responses
+-            .iter()
+-            .filter(|r| outcome(r) == Outcome::Applied)
+-            .count(),
+-        32
+-    );
+-    assert_eq!(balance(&svc.db, &blocked).await, (1_000, 320));
+-    assert_books(&svc.db).await;
+-}
+-
+ #[tokio::test]
+ async fn outbox_row_exists_iff_effect_exists() {
+     let mut svc = start().await;

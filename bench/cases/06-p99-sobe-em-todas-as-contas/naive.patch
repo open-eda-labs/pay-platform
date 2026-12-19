@@ -1,0 +1,21 @@
+diff --git a/src/ledger.rs b/src/ledger.rs
+index 55d33ac..a2c794f 100644
+--- a/src/ledger.rs
++++ b/src/ledger.rs
+@@ -99,7 +99,7 @@ async fn apply(
+     body: &Body<'_>,
+     traceparent: &str,
+ ) -> Result<(Outcome, bool), Error> {
+-    let _turn = TURN.lock().await;
++    let turn = TURN.lock().await;
+     let mut tx = pool.begin().await?;
+     if !claim(&mut tx, command_id, body).await? {
+         return stored(&mut tx, command_id, body).await;
+@@ -124,6 +124,7 @@ async fn apply(
+     )
+     .execute(&mut *tx)
+     .await?;
++    drop(turn);
+     tx.commit().await?;
+     Ok((outcome, false))
+ }
