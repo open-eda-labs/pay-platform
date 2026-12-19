@@ -66,7 +66,7 @@ Perguntas para o Rafa:
 6. `pay-spi-sim`: silêncio aos 40 s sem AB03 (o cartão 02 nunca responde).
 7. `pay-query-ms`: o `sub` do JWT é o `account_id`.
 
-## Onda 2: em andamento (2026-12-18)
+## Onda 2: em PR em rascunho, à espera do merge do Rafa (2026-12-19)
 
 | Tarefa | Estado |
 |---|---|
@@ -74,6 +74,7 @@ Perguntas para o Rafa:
 | 5. Queda de cada serviço no meio de 10 mil pagamentos; seis regras em zero | feito: `e2e/test_chaos.py`, 6 verdes em cerca de 7 min; 10 mil pagamentos a 33/s (threads com urllib, sem k6), `docker compose kill`/`start` de ledger, command, spi-sim, risk, query, nats e postgres no meio da carga; estado final pelo final do valor, saldo de cada conta e `pay-recon-job` com as seis regras em `violations=0`. Prova de quebra (1 mil, adulteração por SQL depois da carga): pagamento 03 liquidado posto como `REJECTED` deixa vermelhos estado final, saldo e recon (regra 5); saldo +1 centavo deixa vermelhos saldo e recon (regras 3 e 6). O 02 posto como `REJECTED` volta a `UNKNOWN` no reenvio seguinte do `pay-command-ms` |
 | 5. `deploy/`: Kustomize base, validado com `kubeconform` | feito: `deploy/check.sh` verde (operador 23 recursos, base 30, `-strict`), job `deploy` no CI. Sem prova em cluster; pendências em [deploy/README.md](../deploy/README.md) |
 | 5. Comparar o stream com gRPC simples e registrar o número | feito: `bench/ledger-stream/run.sh`; resultado abaixo |
+| 5. `pay-command-ms` com 2 réplicas (decisão do Rafa, 2026-12-16) | feito no PR #1 do `pay-command-ms` (75654c8): passo da saga e outbox com `FOR UPDATE SKIP LOCKED`, um leitor do SPI por ISPB com lock no PostgreSQL, teste com duas instâncias no mesmo banco. Mutator por arquivo: saga.go 59/0, spi.go 60/0, outbox.go 5/0, main.go 15/0 (2 sem cobertura no `os.Exit`); CRAP máx. 9,1; dryer limpo |
 
 - Nesta nuvem, as imagens saíram de cópias locais dos Dockerfiles com o CA do proxy (nunca commitadas); os Dockerfiles dos serviços constroem sem mudança. `docker compose up --build` puro ainda precisa de prova fora da nuvem (ultrabook ou Actions).
 - Pendente para o Rafa: não há rota para abrir conta nem pôr saldo. O teste cria a conta por SQL no esquema `ledger`, com a contrapartida na conta interna `internal:e2e-funding` (a transação soma zero). Confirmar, ou definir como uma conta nasce.
@@ -99,4 +100,6 @@ Decisão minha, pendente para o Rafa: "gRPC simples" é uma operação por chama
 
 ## Próximo passo
 
-O Rafa revisa e faz o merge dos PRs da onda 0 e da onda 1. Depois, a onda 2 (tarefa 5, integração) começa.
+O Rafa revisa e faz o merge dos PRs das ondas 0, 1 e 2 (a onda 2 está empilhada na onda 1). Depois, a onda 3 (tarefa 6, bancada) começa, com o aceite do Rafa sobre o formato dos casos antes do primeiro.
+
+ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do Graphify desatualizado nesta onda.
