@@ -140,7 +140,7 @@ Passos 1 a 3 de `agentes.md`, só a parte da triagem. O ADR-0021 segue como prop
 
 ### Job de CI da bancada (2026-12-19)
 
-`.github/workflows/bench.yml`: matriz com os seis casos. Cada job clona o serviço lado a lado, prepara Go, Rust (protoc e `SQLX_OFFLINE`) ou Java (`demo-parent` no `~/.m2`) e roda `uv run bench/check_case.py` no caso. Roda só quando `bench/` ou o próprio workflow mudam. Caso novo precisa de uma linha na matriz.
+`.github/workflows/bench.yml`: matriz com os seis casos. Cada job clona o serviço lado a lado, prepara Go, Rust (protoc e `SQLX_OFFLINE`) ou Java (`demo-parent` e `demo-lib` no `~/.m2`) e roda `uv run bench/check_case.py` no caso. Roda só quando `bench/` ou o próprio workflow mudam. Caso novo precisa de uma linha na matriz.
 
 ## Próximo passo
 

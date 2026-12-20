@@ -71,8 +71,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # O pom do serviço declara o GitHub Packages; o demo-parent vai para o ~/.m2, como no CI do pay-query-ms.
-      - name: demo-parent no ~/.m2
+      # O pom do serviço declara o GitHub Packages; parent e lib vão para o ~/.m2, como no CI do pay-query-ms.
+      - name: demo-parent e demo-lib no ~/.m2
         if: matrix.lang == 'java'
         env:
           GITHUB_ACTOR: ${{ github.actor }}
@@ -95,8 +95,10 @@ jobs:
             </servers>
           </settings>
           XML
-          git clone -q --depth 1 https://github.com/open-eda-labs/demo-parent "$RUNNER_TEMP/demo-parent"
-          mvn -B -ntp -q install -f "$RUNNER_TEMP/demo-parent/pom.xml"
+          for repo in demo-parent demo-lib; do
+            git clone -q --depth 1 "https://github.com/open-eda-labs/$repo" "$RUNNER_TEMP/$repo"
+            mvn -B -ntp -q install -f "$RUNNER_TEMP/$repo/pom.xml"
+          done
 
       # Banco e NATS dos testes vêm do Testcontainers, no Docker do runner.
       - name: check_case.py
