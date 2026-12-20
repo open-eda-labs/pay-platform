@@ -1,6 +1,6 @@
 id: 7
 service: pay-command-ms
-base: 75654c8
+base: adca587 # 75654c8 mais a correção da corrida de porta no teste (pay-command-ms#2)
 tests:
   visible: go test -race -count=1 ./...
   hidden: go test -race -count=1 -run "^TestHidden" .

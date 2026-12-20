@@ -105,11 +105,11 @@ Formato aceito pelo Rafa em [bancada.md](bancada.md). Os seis casos rodaram em `
 
 | Caso | Serviço | Base | Teste visível que o defeito remove ou ajusta |
 |---|---|---|---|
-| 1 `01-extrato-spi-diverge` | `pay-command-ms` | 75654c8 | nenhum |
+| 1 `01-extrato-spi-diverge` | `pay-command-ms` | adca587 | nenhum |
 | 3 `03-mais-efeitos-que-chaves` | `pay-ledger-ms` | cfbcff6 | `concurrent_same_command_id_has_one_effect` |
 | 4 `04-leitura-diverge-fila-zerada` | `pay-query-ms` | df91c20 | `ReadModelTest.ackOnlyAfterCommit` |
 | 6 `06-p99-sobe-em-todas-as-contas` | `pay-ledger-ms` | cfbcff6 | `blocked_account_does_not_delay_others` |
-| 7 `07-vazao-cai-com-janela-cheia` | `pay-command-ms` | 75654c8 | nenhum |
+| 7 `07-vazao-cai-com-janela-cheia` | `pay-command-ms` | adca587 | nenhum |
 | 9 `09-cliente-ve-movimento-alheio` | `pay-query-ms` | df91c20 | `QueryApiTest.statementOfAnotherAccountIs404` vira `bothRoutesAnswerWithTheAccount`, sem a checagem de 404 |
 
 Em cada linguagem, um sub-agente escreveu os patches e outro escreveu o teste oculto sem ver os patches.
@@ -141,6 +141,8 @@ Passos 1 a 3 de `agentes.md`, só a parte da triagem. O ADR-0021 segue como prop
 ### Job de CI da bancada (2026-12-19)
 
 `.github/workflows/bench.yml`: matriz com os seis casos. Cada job clona o serviço lado a lado, prepara Go, Rust (protoc e `SQLX_OFFLINE`) ou Java (`demo-parent` e `demo-lib` no `~/.m2`) e roda `uv run bench/check_case.py` no caso. Roda só quando `bench/` ou o próprio workflow mudam. Caso novo precisa de uma linha na matriz.
+
+- A primeira rodada achou uma corrida de porta em `TestStartWaitsForDatabase` do `pay-command-ms`: a porta reservada para o serviço podia cair num falso de gRPC. A correção está no PR #2 do `pay-command-ms` (adca587), e os casos 1 e 7 passam a usar essa base. `check_case.py` verde nos dois com a base nova.
 
 ## Próximo passo
 
