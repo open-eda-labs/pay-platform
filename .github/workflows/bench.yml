@@ -1,0 +1,108 @@
+name: bench
+
+# Cada caso da bancada (docs/bancada.md) prova de novo, no serviço do commit base, o que o
+# check_case.py exige: oculto vermelho com o defeito, tudo verde com a referência, oculto
+# vermelho com o remendo óbvio e nenhuma pista no defeito. Só roda quando a bancada muda.
+on:
+  pull_request:
+    paths: [bench/**, .github/workflows/bench.yml]
+  push:
+    branches: [main]
+    paths: [bench/**, .github/workflows/bench.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  case:
+    runs-on: ubuntu-24.04
+    # Cada caso roda a suíte do serviço quatro vezes; o Java e o Rust compilam em cada uma.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      # Um caso novo entra aqui: o serviço e a linguagem são os do case.yaml.
+      matrix:
+        include:
+          - {case: 01-extrato-spi-diverge, service: pay-command-ms, lang: go}
+          - {case: 03-mais-efeitos-que-chaves, service: pay-ledger-ms, lang: rust}
+          - {case: 04-leitura-diverge-fila-zerada, service: pay-query-ms, lang: java}
+          - {case: 06-p99-sobe-em-todas-as-contas, service: pay-ledger-ms, lang: rust}
+          - {case: 07-vazao-cai-com-janela-cheia, service: pay-command-ms, lang: go}
+          - {case: 09-cliente-ve-movimento-alheio, service: pay-query-ms, lang: java}
+    env:
+      # Lado a lado com o checkout: o lugar onde o check_case.py procura por padrão.
+      SVC: ${{ github.workspace }}/../${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Histórico inteiro: o check_case.py faz worktree no commit base do caso.
+      - name: Clonar o serviço
+        run: git clone -q "https://github.com/open-eda-labs/${{ matrix.service }}" "$SVC"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+
+      - if: matrix.lang == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ env.SVC }}/go.mod
+
+      - name: protoc
+        if: matrix.lang == 'rust'
+        # O mesmo release fixado do CI do pay-ledger-ms, conferido pelo sha256.
+        env:
+          PROTOC_VERSION: "33.2"
+          PROTOC_SHA256: b24b53f87c151bfd48b112fe4c3a6e6574e5198874f38036aff41df3456b8caf
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip"
+          echo "${PROTOC_SHA256}  $RUNNER_TEMP/protoc.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+      - if: matrix.lang == 'rust'
+        # As consultas conferidas na compilação vêm de .sqlx/, como no CI do pay-ledger-ms.
+        run: echo "SQLX_OFFLINE=true" >> "$GITHUB_ENV"
+
+      - if: matrix.lang == 'java'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      # O pom do serviço declara o GitHub Packages; parent e lib vão para o ~/.m2, como no CI do pay-query-ms.
+      - name: demo-parent e demo-lib no ~/.m2
+        if: matrix.lang == 'java'
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<'XML'
+          <settings>
+            <servers>
+              <server>
+                <id>github</id>
+                <username>${env.GITHUB_ACTOR}</username>
+                <password>${env.GITHUB_TOKEN}</password>
+              </server>
+              <server>
+                <id>github-demo-lib</id>
+                <username>${env.GITHUB_ACTOR}</username>
+                <password>${env.GITHUB_TOKEN}</password>
+              </server>
+            </servers>
+          </settings>
+          XML
+          for repo in demo-parent demo-lib; do
+            git clone -q --depth 1 "https://github.com/open-eda-labs/$repo" "$RUNNER_TEMP/$repo"
+            mvn -B -ntp -q install -f "$RUNNER_TEMP/$repo/pom.xml"
+          done
+
+      # Banco e NATS dos testes vêm do Testcontainers, no Docker do runner.
+      - name: check_case.py
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run bench/check_case.py "bench/cases/${{ matrix.case }}"
