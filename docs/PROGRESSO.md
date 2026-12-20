@@ -146,6 +146,8 @@ Passos 1 a 3 de `agentes.md`, só a parte da triagem. O ADR-0021 segue como prop
 
 ## Próximo passo
 
-A tarefa 8 espera o aceite do ADR-0023. O G-P1 com o pin novo fica devendo. As 36 rodadas da bancada ficam para o ultrabook.
+Plano da nuvem em 8 de 9 tarefas (0 a 7). As caixas das ondas 0 a 2 foram conferidas uma a uma no código em 2026-12-20 e marcadas: cada teste nomeado existe no seu repositório, e o scan do OSV antes e depois está em `pay-query-ms/docs/osv-scan.md`.
+
+Falta a tarefa 8 (CI fixer), que espera o aceite do ADR-0023. O G-P1 do pin novo do `triage-eval` fica devendo. O resto é do ultrabook: telemetria no k3s, defeito ligado até a triagem e as 36 rodadas.
 
 ub-mode da onda 1 conferido de novo em 2026-12-18 e 2026-12-19, um arquivo por vez: `pay-spi-sim` sim.go 49/0 e main.go 6/0; `pay-risk-ms` 18/0, CRAP 5,0; `pay-recon-job` 4/0, CRAP 4,0. Grafo do código atualizado (`graphify update`); a passada dos documentos pela skill `/graphify` ficou pendente.

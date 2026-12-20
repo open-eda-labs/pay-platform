@@ -133,14 +133,14 @@ message ScoreResponse { int32 score = 1; repeated string reasons = 2; bool degra
 
 **Dona de:** o repositório `pay-platform` e três arquivos novos no `.github` (`contract.yml`, `go.yml` e `python.yml`).
 
-- [ ] Registrar em `docs/ambiente-nuvem.md`: `docker info`, versões das ferramentas, um Testcontainers de PostgreSQL e um `k3d cluster create`. Cada um com "funciona" ou o erro exato.
-- [ ] Escrever `proto/`, `events/` e `db/` como acima. `buf lint` verde. Cada evento com um exemplo válido e um inválido.
-- [ ] Escrever `compose.yaml` com PostgreSQL 18 e NATS, e `scripts/setup.sh` com as ferramentas fixadas por versão. Precisa rodar em menos de 5 minutos para entrar no cache da nuvem.
-- [ ] Escrever o CI do `pay-platform`: `buf lint`, `buf breaking` e validação dos exemplos dos eventos.
-- [ ] Escrever no `.github` os workflows `contract.yml`, `go.yml` e `python.yml`, com actions fixadas por SHA e permissão só de leitura. Provar cada um com um exemplo mínimo que passa e um que falha. O `contract.yml` precisa falhar quando a cópia é alterada.
-- [ ] Escrever em `docs/servico.md` o que todo repositório de serviço tem: `contract/` conferida no CI, `CLAUDE.md` com a regra de convenção, teste, lint e `Dockerfile` sem publicação.
-- [ ] Fixar no contrato: todo teste com banco ou NATS aceita o endereço por variável de ambiente, e só usa Testcontainers quando ela falta.
-- [ ] Copiar a especificação para `docs/` e a regra do ADR-0017 para o `CLAUDE.md`.
+- [x] Registrar em `docs/ambiente-nuvem.md`: `docker info`, versões das ferramentas, um Testcontainers de PostgreSQL e um `k3d cluster create`. Cada um com "funciona" ou o erro exato.
+- [x] Escrever `proto/`, `events/` e `db/` como acima. `buf lint` verde. Cada evento com um exemplo válido e um inválido.
+- [x] Escrever `compose.yaml` com PostgreSQL 18 e NATS, e `scripts/setup.sh` com as ferramentas fixadas por versão. Precisa rodar em menos de 5 minutos para entrar no cache da nuvem.
+- [x] Escrever o CI do `pay-platform`: `buf lint`, `buf breaking` e validação dos exemplos dos eventos.
+- [x] Escrever no `.github` os workflows `contract.yml`, `go.yml` e `python.yml`, com actions fixadas por SHA e permissão só de leitura. Provar cada um com um exemplo mínimo que passa e um que falha. O `contract.yml` precisa falhar quando a cópia é alterada.
+- [x] Escrever em `docs/servico.md` o que todo repositório de serviço tem: `contract/` conferida no CI, `CLAUDE.md` com a regra de convenção, teste, lint e `Dockerfile` sem publicação.
+- [x] Fixar no contrato: todo teste com banco ou NATS aceita o endereço por variável de ambiente, e só usa Testcontainers quando ela falta.
+- [x] Copiar a especificação para `docs/` e a regra do ADR-0017 para o `CLAUDE.md`.
 
 **Pronto quando:** o CI está verde e o Rafa fez o merge dos dois PRs, no `pay-platform` e no `.github`. Nenhuma tarefa da onda 1 começa antes.
 
@@ -150,49 +150,49 @@ message ScoreResponse { int32 score = 1; repeated string reasons = 2; bool degra
 
 **Base:** tonic, sqlx com consulta conferida na compilação e `migrate!`, `overflow-checks = true` no perfil de release.
 
-- [ ] `reserve_then_settle_moves_money_once`: soma zero e saldo certo.
-- [ ] `same_command_id_returns_stored_outcome`: segunda resposta com `duplicate = true`, um efeito só.
-- [ ] `same_command_id_different_body_is_conflict`.
-- [ ] `concurrent_reserves_never_overspend`: 100 reservas simultâneas numa conta com saldo para 10.
-- [ ] `blocked_account_does_not_delay_others`.
-- [ ] `outbox_row_exists_iff_effect_exists`: processo derrubado entre as gravações.
-- [ ] `return_to_closed_account_emits_unapplied`.
+- [x] `reserve_then_settle_moves_money_once`: soma zero e saldo certo.
+- [x] `same_command_id_returns_stored_outcome`: segunda resposta com `duplicate = true`, um efeito só.
+- [x] `same_command_id_different_body_is_conflict`.
+- [x] `concurrent_reserves_never_overspend`: 100 reservas simultâneas numa conta com saldo para 10.
+- [x] `blocked_account_does_not_delay_others`.
+- [x] `outbox_row_exists_iff_effect_exists`: processo derrubado entre as gravações.
+- [x] `return_to_closed_account_emits_unapplied`.
 
 ### Tarefa 2: `pay-command-ms` e `pay-spi-sim` (Go, dois repositórios)
 
 **Base:** `net/http`, pgx com sqlc, goose, `errgroup`, `otelhttp` e `otelgrpc`. Sem framework de rotas.
 
-- [ ] `TestRepeatedKeySameBodyReturnsSamePayment` e `TestRepeatedKeyOtherBodyIs409`.
-- [ ] `TestNonPositiveAmountIs400` e `TestUnknownFieldIs400`.
-- [ ] `TestSpiSilenceKeepsHoldAndResendsSameEndToEndId`.
-- [ ] `TestLateAcscAfterResendSettlesOnce`.
-- [ ] `TestRestartResumesNonFinalPayments`.
-- [ ] `TestWindowReleasedOnEveryError`: erros em 10 vezes a janela.
-- [ ] `TestOutboxPublishesRowCommittedLate`.
-- [ ] `pay-spi-sim`: uma resposta final por `EndToEndId`, e falha escolhida pelo valor.
+- [x] `TestRepeatedKeySameBodyReturnsSamePayment` e `TestRepeatedKeyOtherBodyIs409`.
+- [x] `TestNonPositiveAmountIs400` e `TestUnknownFieldIs400`.
+- [x] `TestSpiSilenceKeepsHoldAndResendsSameEndToEndId`.
+- [x] `TestLateAcscAfterResendSettlesOnce`.
+- [x] `TestRestartResumesNonFinalPayments`.
+- [x] `TestWindowReleasedOnEveryError`: erros em 10 vezes a janela.
+- [x] `TestOutboxPublishesRowCommittedLate`.
+- [x] `pay-spi-sim`: uma resposta final por `EndToEndId`, e falha escolhida pelo valor.
 
 ### Tarefa 3: Java (`demo-parent`, `demo-lib`, `pay-query-ms`)
 
 **Base:** Spring Boot 2.7.18 com Jetty, `JdbcTemplate`, Flyway, autoconfiguração própria na `demo-lib` e `jnats`. Versões antigas de propósito: não atualize.
 
-- [ ] Trocar o nome `demo-service` por `pay-query-ms` no `pom.xml`, no `app.properties` e no README. O `agent-workflows` ainda usa o nome antigo e muda depois, no ultrabook.
-- [ ] Migrar o servlet atual para controllers. **As rotas e os testes que existem hoje continuam verdes.**
-- [ ] `replayFromEmptyGivesSameReadModel`.
-- [ ] `outOfOrderAndDuplicateEventsConverge`.
-- [ ] `ackOnlyAfterCommit`: banco falha, evento volta.
-- [ ] `invalidEventIsQuarantinedAndDoesNotBlock`.
-- [ ] `statementOfAnotherAccountIs404`, em toda rota.
-- [ ] `paymentNotProjectedYetIs202WithRetryAfter`.
-- [ ] Registrar o scan do OSV antes e depois: a base medida do vuln fixer muda.
+- [x] Trocar o nome `demo-service` por `pay-query-ms` no `pom.xml`, no `app.properties` e no README. O `agent-workflows` ainda usa o nome antigo e muda depois, no ultrabook.
+- [x] Migrar o servlet atual para controllers. **As rotas e os testes que existem hoje continuam verdes.**
+- [x] `replayFromEmptyGivesSameReadModel`.
+- [x] `outOfOrderAndDuplicateEventsConverge`.
+- [x] `ackOnlyAfterCommit`: banco falha, evento volta.
+- [x] `invalidEventIsQuarantinedAndDoesNotBlock`.
+- [x] `statementOfAnotherAccountIs404`, em toda rota.
+- [x] `paymentNotProjectedYetIs202WithRetryAfter`.
+- [x] Registrar o scan do OSV antes e depois: a base medida do vuln fixer muda.
 
 ### Tarefa 4: `pay-risk-ms` e `pay-recon-job` (Python, dois repositórios)
 
 **Base:** uv, ruff padrão, grpcio aio, psycopg 3, pydantic-settings.
 
-- [ ] `test_failure_returns_degraded_never_zero`.
-- [ ] `test_request_fields_absent_from_logs`.
-- [ ] `test_cold_start_is_flagged`.
-- [ ] `pay-recon-job`: um teste por regra do sistema, com a quebra injetada no banco. Registro com menos de 60 s não conta.
+- [x] `test_failure_returns_degraded_never_zero`.
+- [x] `test_request_fields_absent_from_logs`.
+- [x] `test_cold_start_is_flagged`.
+- [x] `pay-recon-job`: um teste por regra do sistema, com a quebra injetada no banco. Registro com menos de 60 s não conta.
 
 **Pronto quando, em cada tarefa:** testes verdes contra PostgreSQL e NATS reais em contêiner, PR em rascunho e revisão por um sub-agente que não escreveu o código.
 
