@@ -43,8 +43,8 @@ O original da especificação (`open-eda-labs.github.io`, `docs/architecture/alv
 | Repositório | Commit | Teste local | ub-mode |
 |---|---|---|---|
 | `pay-ledger-ms` (Rust) | cfbcff6 | `cargo test`: 3 e 20 verdes, três rodadas | CRAP máx. 9,0; mutantes 33 mortos, 0 vivos |
-| `pay-command-ms` (Go) | b18d8c3 | `go test -race`: verde | CRAP máx. 9,0 no código escrito à mão; gerado pelo sqlc e protobuf fica de fora |
-| `pay-spi-sim` (Go) | dc35924 | `go test -race`: verde | o mesmo critério |
+| `pay-command-ms` (Go) | b18d8c3 | `go test -race`: verde | CRAP máx. 9,0 no código escrito à mão; gerado pelo sqlc e protobuf fica de fora; mutantes 210 mortos, 0 vivos (2 sítios sem cobertura no `main`, 2026-12-19) |
+| `pay-spi-sim` (Go) | dc35924 | `go test -race`: verde | o mesmo critério; mutantes 55 mortos, 0 vivos (`sim.go` 49, `main.go` 6) |
 | `pay-risk-ms` (Python) | f54e447 | 21 verdes | CRAP máx. 6,0; mutantes 18 mortos, 0 vivos |
 | `pay-recon-job` (Python) | 9961ecb | 23 verdes | CRAP máx. 4,0; mutantes 4 mortos, 0 vivos |
 | `demo-parent`, `demo-lib`, `pay-query-ms` (Java) | b42c185, 7f7e7a7, df91c20 | `mvn verify`: 29 e 22 verdes | fora do ub-mode, por decisão do Rafa |
